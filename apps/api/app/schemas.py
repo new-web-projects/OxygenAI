@@ -214,7 +214,8 @@ class ComparisonSlotUnavailable(BaseModel):
     # Distinguishes "no key configured" from "circuit open" from "the
     # call failed" — the UI shows different affordances for each.
     reasonCode: Literal[
-        "not_configured", "circuit_open", "call_failed", "unknown_provider", "disabled", "no_model"
+        "not_configured", "circuit_open", "call_failed", "unknown_provider", "disabled", "no_model",
+        "runtime_unreachable",
     ] = "call_failed"
     retryAfterSeconds: Optional[float] = None
 
@@ -326,6 +327,17 @@ class ComparisonFeedback(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+class TransportHealthItem(BaseModel):
+    """One transport's probe (Passage 1 §10: Gemma's health reports hosted AND local-runtime)."""
+
+    transport: Literal["hosted_api", "local_model"]
+    ok: bool
+    latencyMs: Optional[float] = None
+    modelChecked: Optional[str] = None
+    detail: str
+    probed: bool = True
+
+
 class HealthResponse(BaseModel):
     ok: bool
     latencyMs: Optional[float] = None
@@ -337,6 +349,8 @@ class HealthResponse(BaseModel):
     model_checked: Optional[str] = None
     detail: str
     transport: str = "none"
+    # Per-transport detail for a provider with more than one (Gemma 4); empty for the others.
+    transports: list[TransportHealthItem] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _mirror_snake_case(self) -> "HealthResponse":
@@ -415,6 +429,32 @@ class ProviderSettingsPatchRequest(BaseModel):
     timeoutMs: Optional[int] = Field(default=None, ge=100, le=300_000)
     retryCount: Optional[int] = Field(default=None, ge=0, le=10)
     region: Optional[str] = Field(default=None, max_length=64)
+
+
+class LocalRuntimePatchRequest(BaseModel):
+    """
+    PATCH /api/ai/providers/{id}/local-runtime — Passage 1 §4.4.1's admin list. A field that is ABSENT
+    is left alone; an explicit JSON `null` clears it back to its default. The runtime is configured at
+    launch, not by this API: quantization, GPU/CPU and context are declarations that drive the resource
+    estimate and the reference launch command.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: Optional[bool] = None
+    offlineMode: Optional[bool] = None
+    runtime: Optional[str] = Field(default=None, max_length=40)
+    host: Optional[str] = Field(default=None, max_length=253)
+    port: Optional[int] = Field(default=None, ge=1, le=65535)
+    useTls: Optional[bool] = None
+    basePath: Optional[str] = Field(default=None, max_length=100)
+    modelName: Optional[str] = Field(default=None, max_length=200)
+    modelPath: Optional[str] = Field(default=None, max_length=500)
+    quantization: Optional[str] = Field(default=None, max_length=40)
+    computeMode: Optional[Literal["auto", "cpu", "gpu"]] = None
+    gpuLayers: Optional[int] = Field(default=None, ge=0, le=1000)
+    contextLength: Optional[int] = Field(default=None, ge=256, le=2_097_152)
+    parametersB: Optional[float] = Field(default=None, ge=0.05, le=5000)
+    fallbackModelName: Optional[str] = Field(default=None, max_length=200)
 
 
 class BreakerLimits(BaseModel):

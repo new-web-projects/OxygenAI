@@ -11,7 +11,7 @@ Rate-limit buckets (`app/rate_limit.py`, per user when authenticated, else per v
 client IP): `auth` 10/min · `analyze` 30/min · `admin` 60/min (models, route, provider
 test/health) · `default` 120/min.
 
-## A. Implemented (18 routes in P1/H1/P2, +15 in P3 — see A2)
+## A. Implemented (18 routes in P1/H1/P2, +15 in P3 — see A2, +3 in P4 — see A3)
 
 | Method · Path | Request → Response | Authn / Authz | Validation & errors | Persistence · deps | Status · Tests |
 |---|---|---|---|---|---|
@@ -26,8 +26,8 @@ test/health) · `default` 120/min.
 | POST `/api/ai/route` | `RouteRequest{mode?, provider?, providers?, allowFallback}` → `RouteResponse{mode, decisions[]}` | JWT (any role) · `admin` bucket | 400 | registry + breaker (no execution) | Done · integration ✔ |
 | GET `/api/ai/tools` | — → tool list | JWT + **admin** | 401/403 | `tool_registry` | Done · registry-level tests (HTTP test → P6) |
 | POST `/api/ai/tools/{name}/invoke` | tool input → tool output | JWT + **admin** | 404 unknown tool. Tool failures are **HTTP 200** with the outcome in the body: `{tool, status: ok\|error\|timeout, output, error, latencyMs, available}`; runs as `provider_id="custom"` for permission checks | `tool_calls`; `audit_logs` row `tool.invoke` (P2 ✔) | Done · registry-level ✔, audit ✔ (HTTP test → P6) |
-| POST `/api/ai/{provider_id}/test` | — → `HealthResponse{ok, latencyMs, modelChecked, latency_ms, model_checked, detail, transport}` (both spellings, always equal) | JWT + **admin** · `admin` bucket | 404 unknown provider | provider call; `ai_health_checks` row (P2 ✔) | Done · admin gating ✔; P4 §6.2's `{ok, latency_ms, model_checked}` ✔ (P3); a probe also feeds the router's per-model health (P3) |
-| GET `/api/ai/{provider_id}/health` | — → `HealthResponse` | JWT + **admin** · `admin` bucket | as above | provider call; writes an `ai_health_checks` row (P2 ✔, `ok`/`down`) | Done · same; hosted+local Gemma health detail → P4 |
+| POST `/api/ai/{provider_id}/test[?transport=]` | — → `HealthResponse{ok, latencyMs, modelChecked, latency_ms, model_checked, detail, transport, transports[]}` (both spellings, always equal; `transports` lists each transport probed — Gemma 4 has two) | JWT + **admin** · `admin` bucket | 404 unknown provider · 400 bad/unsupported `transport` | provider call; one `ai_health_checks` row **per transport probed** (P2/P4 ✔, `transport` column) | Done · admin gating ✔; P4 §6.2's `{ok, latency_ms, model_checked}` ✔ (P3); a probe also feeds the router's per-model health (P3) |
+| GET `/api/ai/{provider_id}/health` | — → `HealthResponse` | JWT + **admin** · `admin` bucket | as above | provider call; one `ai_health_checks` row per transport probed (P2/P4 ✔, `ok`/`down`) | Done · Gemma 4 reports BOTH transports (P4); `?transport=hosted_api\|local_model` probes one |
 | POST `/api/knowledge/upload` | `KnowledgeUploadRequest{title, content, sourceType}` → `{documentId, chunkCount, embeddingModel, skippedChunks}` | JWT + **admin** | 400 invalid **or nothing indexable** (e.g. only punctuation/emoji; the document is stored as `failed`) · 403 | `knowledge_documents/chunks`, `embeddings` (never a zero vector); `audit_logs` row `knowledge.upload` (P2 ✔) | Done · authz ✔, H1 regression ✔, audit ✔ |
 | POST `/api/knowledge/upload/file` | multipart PDF/TXT/CSV | JWT + **admin** | 400 unsupported · size limit (**reads whole file before checking** → P9) | same; `audit_logs` row `knowledge.upload` (P2 ✔) | Done · authz ✔, audit ✔ |
 | POST `/api/knowledge/search` | `KnowledgeSearchRequest{query, topK}` → `KnowledgeChunkResponse[]` (`score` is a finite number, enforced by the schema) | JWT (any role) | 400 · a query with no letters/digits returns `[]` (200) | pgvector; rows with undefined similarity are never returned | Done · authz ✔, H1 regression ✔ |
@@ -60,13 +60,19 @@ when real market-data adapters make "stale vs unavailable" a first-class distinc
 | POST `/api/ai/circuit-breaker/{id}/reset` | → `{providerId, state}` | admin | 404 | audit | Done |
 | POST `/api/ai/compare` | `CompareRequest{symbol, providers[2–3] (alias `provider_ids`), …}` → `ComparisonResponse` | JWT (`AUTH_REQUIRED`) · `analyze` | 400/422 · 401 | **same code path as analyze `mode:"multi"`** | Done · parity test ✔ |
 
+## A3. Implemented in P4 — local / offline runtimes (admin-only, audited)
+
+| Method · Path | Request → response | Auth · bucket | Errors | Persistence | Status |
+|---|---|---|---|---|---|
+| GET `/api/ai/local-runtimes` | → the runtime catalog (11 runtimes with classification/tier/constraints), recommended-by-scenario map, server platform | admin · `admin` | — | — | Done · authz ✔ |
+| GET `/api/ai/providers/{id}/local-runtime[?probe=true]` | → stored config, **effective** values and their sources, runtime descriptor, resource estimate, reference launch command, live probe + model availability (`probe=false` skips the network) | admin | 404 unknown · 400 `mock` · **`grok` → 200 `{supported:false, offline:{available:false, reason:"Unavailable — hosted API only"}}`** | — | Done · tests ✔ |
+| PATCH `/api/ai/providers/{id}/local-runtime` | `LocalRuntimePatchRequest` (absent = untouched, `null` = clear): `enabled, offlineMode, runtime, host, port, useTls, basePath, modelName, modelPath, quantization, computeMode, gpuLayers, contextLength, parametersB, fallbackModelName` → the view | admin | 400 with **every** validation error listed in `details.errors` (warnings returned, non-blocking) · 400 `grok` ("Unavailable — hosted API only") / `mock` · 404 | `ai_provider_settings.local_runtime` (jsonb; NULL when nothing is configured); audit `provider.local_runtime_update` (before + after); process reloaded | Done · tests ✔ |
+| (public) GET `/api/ai/providers` | each provider gains `offline{available, enabled, offlineMode, transport, reason}`; reveals no host, path or credential | public | — | — | Done |
+
 ## B. Required by Passage 1/4 but not yet implemented
 
 | Method · Path | Source | Spec detail | Phase |
 |---|---|---|---|
-| GET `/api/ai/gemma/health` (hosted **and** local-runtime health) | P1 §10 | `{ok, latency_ms, model_checked}` ✔ and `ai_health_checks` ✔ (P2/P3); reporting hosted and local transports separately needs the P4 runtime config | P4 |
-| Custom AI test/health | P4 §6.3 category | same generic routes; local-runtime detail | P4 |
-| Provider settings — the 14 local-runtime fields | P1 §4.4.1 | model path, runtime, host, port, quantization, GPU/CPU, context, offline toggle, resource display… (API key, base URL, timeout, retries, fallback model are done — P3) | P4 |
 | Market Data (quotes, history, instruments) | P4 §6.3 | via adapter abstraction | P7 |
 | Indicators (list/compute; custom-indicator CRUD + test) | P4 §6.3, G01b | constrained expression tree; backtest-before-enable | P8 |
 | Memory (user-scoped get/put/delete/export) | P1 §8 | explicit delete/export for long-term + session | P10 |
@@ -97,7 +103,7 @@ contracts can be added against a real schema.
 | Users | P12 |
 | AI | ✔ (analyze, compare) |
 | Grok | ✔ generic test/health + snake_case (P3) |
-| Custom AI | generic test/health ✔ · P4 |
+| Custom AI | ✔ generic test/health + local runtime (P4) |
 | AI Provider Routing | ✔ `/route` |
 | AI Model Management | ✔ (P3) |
 | Market Data | P7 |

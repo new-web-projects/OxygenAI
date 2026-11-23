@@ -142,6 +142,17 @@ async def p3_accounts(p3_pool):
 
 
 @pytest.fixture
+async def health_history_cleanup(p3_pool):
+    """Provider probes (`/test`, `/health`) append `ai_health_checks` rows; remove what a test added."""
+    started = await p3_pool.fetchval("SELECT now()")
+    yield
+    from app.db.client import get_pool
+
+    pool = await get_pool()  # a test may have closed the pool the fixture started with
+    await pool.execute("DELETE FROM ai_health_checks WHERE checked_at >= $1", started)
+
+
+@pytest.fixture
 async def p3_admin_state(p3_pool):
     """
     Seeds the model catalogue into the database (as the API does at startup), then restores every
@@ -191,10 +202,10 @@ async def p3_admin_state(p3_pool):
     await p3_pool.execute("DELETE FROM ai_provider_settings")
     for r in settings_rows:
         await p3_pool.execute(
-            "INSERT INTO ai_provider_settings (id, provider_id, api_key_encrypted, timeout_ms, retry_count, base_url, region, updated_by, updated_at) "
-            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+            "INSERT INTO ai_provider_settings (id, provider_id, api_key_encrypted, timeout_ms, retry_count, base_url, region, updated_by, updated_at, local_runtime) "
+            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)",
             r["id"], r["provider_id"], r["api_key_encrypted"], r["timeout_ms"], r["retry_count"], r["base_url"],
-            r["region"], r["updated_by"], r["updated_at"],
+            r["region"], r["updated_by"], r["updated_at"], r["local_runtime"],
         )
     for r in flags:
         await p3_pool.execute("UPDATE ai_providers SET enabled=$2, priority=$3 WHERE id=$1", r["id"], r["enabled"], r["priority"])
@@ -203,3 +214,26 @@ async def p3_admin_state(p3_pool):
         await p3_pool.execute("INSERT INTO system_settings (key, value) VALUES ($1, $2::jsonb)", key, value)
     await p3_pool.execute("DELETE FROM error_logs WHERE type = 'ModelRetired'")
     await p3_pool.execute("DELETE FROM audit_logs WHERE action IN ('model.auto_retire')")
+
+
+# ---------------------------------------------------------------------------
+# P4: an in-process OpenAI-compatible local runtime (tests/local_runtime_fake.py)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def fake_runtime():
+    from tests.local_runtime_fake import FakeRuntime
+
+    runtime = FakeRuntime().start()
+    yield runtime
+    runtime.stop()
+
+
+@pytest.fixture(autouse=True)
+def _reset_local_runtime_probe_cache():
+    from app.providers.local_runtime import invalidate_probe_cache
+
+    invalidate_probe_cache()
+    yield
+    invalidate_probe_cache()

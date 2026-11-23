@@ -86,6 +86,7 @@ def _limit_for_path(path: str, settings: RateLimitSettings) -> tuple[str, int]:
         path.startswith("/api/ai/models")
         or path.startswith("/api/ai/route")
         or path.startswith("/api/ai/circuit-breaker")
+        or path.startswith("/api/ai/local-runtimes")
         or path.startswith("/api/ai/providers/")  # administration; the bare list stays public
         or _PROVIDER_PROBE.match(path)
     ):

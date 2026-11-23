@@ -40,9 +40,10 @@ from .custom_ai_provider import custom_ai_provider
 from .gemma_provider import gemma_provider
 from .grok_provider import grok_provider
 from .mock_provider import mock_provider
+from .local_runtime import OFFLINE_UNAVAILABLE_REASON, LocalRuntimeUnreachableError  # noqa: F401
 from .model_health import get_model_health
 from .model_registry import configured_model_id, get_model_registry, model_selection_source
-from .provider_settings import is_provider_enabled, provider_priority
+from .provider_settings import get_local_runtime, is_provider_enabled, provider_priority
 
 logger = get_logger("providers.router")
 
@@ -356,7 +357,16 @@ async def execute_provider(
         state_error = ProviderDisabledError(provider_id)
     elif not provider.is_configured():
         state_error = ProviderNotConfiguredError(provider_id, provider.missing_configuration())
-    selection = ModelSelection(None) if state_error else select_call_model(provider_id)
+    # A provider that names its own model (a local runtime serves models under ITS names, not
+    # Google's/xAI's ids) bypasses the registry's model selection and substitution entirely.
+    own_name = getattr(provider, "own_model_name", None)
+    own_model = own_name() if callable(own_name) else None
+    if state_error:
+        selection = ModelSelection(None)
+    elif own_model:
+        selection = ModelSelection(own_model)
+    else:
+        selection = select_call_model(provider_id)
     if state_error is None and selection.model_id is None:
         state_error = ProviderNoModelError(provider_id)
     if state_error is not None:
@@ -404,17 +414,41 @@ async def execute_provider(
         )
         return _mock_fallback(await mock_provider.reason(context), started, f"{type(err).__name__}: {err}")
 
+    # A provider can report that a DIFFERENT model answered than the one it was asked to use (a local
+    # runtime's configured fallback model). That is authoritative: the analysis must name the model
+    # that actually answered, and carry the provider's explanation.
+    answered_by = reasoning.model_used or model_id
+    note = reasoning.model_note or (selection.note if selection.substituted else None)
     health.record_success(provider_id, model_id)
     await breakers.record_success(provider_id)
     return ExecutionResult(
         provider_id=provider_id,
-        model_id=model_id,
+        model_id=answered_by,
         source_tag=source_tag_for(provider_id),
         reasoning=reasoning,
         latency_ms=round((time.perf_counter() - started) * 1000, 2),
         fell_back=False,
-        model_note=selection.note if selection.substituted else None,
+        model_note=note,
     )
+
+
+def _offline_block(provider_id: str, provider: AIProvider) -> dict[str, Any]:
+    """
+    Structured form of the Admin Panel's "offline" row (Passage 1 §4.4): Grok is unavailable
+    ("Unavailable — hosted API only"); Gemma 4 and Custom AI report whether local inference / offline
+    mode is on and which transport answers now. No credential, path or host is exposed here — this
+    list is public; the details live behind the admin-only local-runtime endpoints.
+    """
+    if not provider.supports_local_runtime:
+        return {"available": False, "enabled": False, "offlineMode": False, "transport": source_tag_for(provider_id), "reason": OFFLINE_UNAVAILABLE_REASON}
+    cfg = get_local_runtime(provider_id)
+    return {
+        "available": True,
+        "enabled": bool(cfg and cfg.active),
+        "offlineMode": bool(cfg and cfg.offline_mode),
+        "transport": source_tag_for(provider_id),
+        "reason": None,
+    }
 
 
 def list_providers() -> list[dict[str, Any]]:
@@ -464,10 +498,9 @@ def list_providers() -> list[dict[str, Any]]:
                 # row must render "Unavailable - hosted API only" rather
                 # than a toggle the user can switch on.
                 "offlineStatus": (
-                    "Unavailable - hosted API only"
-                    if not provider.supports_local_runtime
-                    else "Supported"
+                    OFFLINE_UNAVAILABLE_REASON if not provider.supports_local_runtime else "Supported"
                 ),
+                "offline": _offline_block(provider_id, provider),
             }
         )
     return rows

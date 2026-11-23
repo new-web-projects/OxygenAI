@@ -28,6 +28,7 @@ from ..db.client import is_db_configured
 from ..observability import get_logger
 from ..security.secret_store import SecretStoreError, decrypt_secret
 from .circuit_breaker import get_circuit_breakers
+from .local_runtime import LocalRuntimeConfig, invalidate_probe_cache
 from .model_registry import get_model_registry
 from .provider_settings import ProviderOverrides, set_overrides, set_provider_flags
 
@@ -139,8 +140,10 @@ async def reload_provider_settings() -> int:
             region=row.region,
             key_error=key_error,
             key_stored=bool(row.api_key_encrypted),
+            local_runtime=LocalRuntimeConfig.from_json(row.local_runtime),
         )
     set_overrides(mapping)
+    invalidate_probe_cache()  # a changed host/port must not be answered from a stale probe
     flags = await list_provider_flags()
     set_provider_flags({name: (bool(f["enabled"]), int(f["priority"])) for name, f in flags.items()})
     return len(mapping)

@@ -83,7 +83,8 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"   # -> JWT_SECRET=
 
 # 2. Apply every migration in order (0005 adds the session indexes; 0006 de-duplicates and
 #    constrains technical_indicators and repairs ai_models display names; 0007 makes the model
-#    registry database-backed — one default/fallback per provider, one settings row per provider.
+#    registry database-backed — one default/fallback per provider, one settings row per provider;
+#    0008 adds the local-runtime config column and the per-transport health history.
 #    All idempotent.)
 for f in ../../infra/migrations/000*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done
 
@@ -141,6 +142,33 @@ Administration added in P3 (all admin-only, all audited — see `docs/implementa
   runs it now) retires models the router uses that are no longer offered. The poll is mock-tested only.
 - **`POST /api/ai/compare`** — Passage 1's named endpoint, the same code path as `POST /api/ai/analyze`
   with `mode: "multi"`.
+
+Local / offline inference added in P4 (Passage 1 §4.4, §4.4.1; admin-only, audited):
+
+- **Two providers can run offline: Gemma 4 and Custom AI.** Grok cannot ("Unavailable — hosted API
+  only"). A local runtime is any OpenAI-compatible server — llama.cpp, MLX (Apple Silicon only),
+  LiteRT-LM (E2B/E4B only), vLLM, Ollama, plus the alternates Passage 1 lists; `GET /api/ai/local-runtimes`
+  returns the catalog with its classifications and recommendations.
+- **Configure it:** `PATCH /api/ai/providers/{gemma|custom}/local-runtime` with runtime, host, port,
+  model identifier, model path, quantization, GPU/CPU mode, context length, `enabled`, `offlineMode` and a
+  fallback model. `GET` shows what is *effective* and where each value comes from, a resource-requirement
+  estimate, a reference launch command, and a live reachability + model-availability check. The API
+  **reads** runtimes; it never starts them (quantization/GPU/context are declarations that feed the
+  estimate and the launch command).
+- **Which transport answers Gemma 4:** offline mode (hard — no hosted call is ever made) →
+  `GEMMA_TRANSPORT` → the admin's `enabled` → hosted. The source tag follows: a local answer is
+  always `local_model`, never `hosted_api`. The Google key is never sent to a local runtime.
+- **A runtime that is down** gives a controlled failure — a mock fallback tagged `fallback` in single
+  mode, a `runtime_unreachable` slot in a comparison — never a pretence that offline inference worked.
+  A model missing from the runtime falls back to the configured fallback model (stated in the result) and
+  is **not** retired (it is not installed there; nothing was withdrawn upstream).
+- **Health:** `GET /api/ai/gemma/health` reports both transports; `?transport=hosted_api|local_model`
+  probes one. Each transport probed writes its own `ai_health_checks` row.
+- **Custom AI needs no API key for a local runtime.** Locality is decided by parsing the URL's host (it
+  used to be a substring match, so `https://localhost.evil.example` counted as local); a LAN runtime is
+  local when you say so (`enabled`/host in the local-runtime config, or `CUSTOM_AI_SOURCE_TAG=local_model`).
+- **Gemma 4's hosted transport now has timeouts and retries** like every other provider (the admin
+  timeout/retry overrides apply to it too).
 
 Roles: `admin` can upload/delete knowledge documents, call provider
 `/test` and `/health`, and use the tool endpoints; any signed-in user can

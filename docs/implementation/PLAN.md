@@ -37,7 +37,7 @@ frontend build):
 | WebSocket | **Not built** | → **P11** |
 | Redis | **Not built** (`REDIS_URL` read, unused) | → **P9** |
 | Custom-indicator evaluator | **Not built** (table only) | → **P8** |
-| Local/offline runtimes | Gemma local *transport* only | Runtime catalog, admin config, availability, Custom AI keyless local → **P4** |
+| Local/offline runtimes | **Built (P4)**: runtime catalog, admin config, reachability, availability, offline mode, Custom AI keyless local | live runtime verification blocked (no runtime/GPU/weights); Admin UI → **P5** |
 | Admin Panel UI | **Not built** | → **P5 + P13** |
 | Models CRUD / named endpoints | **Built (P3)**: models CRUD, `/compare`, provider settings, breaker admin | remaining named categories → **P12** |
 
@@ -53,7 +53,7 @@ frontend build):
 | §4.1 / G01b | Admin-authored custom indicators (constrained expression tree) | Missing | P8 |
 | §4.2 / G02 | Grok slugs, redirects, Responses/Agent-Tools API, registry automation | Slug handling built; **DB flip + persisted alert ✔ (P3)** — runtime catch + periodic poll (poll mock-tested only); Responses API absent | P6 |
 | §4.3 | Gemma 4 identity vs transport | Built | — |
-| §4.4 / §4.4.1 | Offline runtimes, admin fields, controlled fallback, `local_model` tag | Transport only | P4 |
+| §4.4 / §4.4.1 | Offline runtimes, admin fields, controlled fallback, `local_model` tag | **Done (P4)** — see P4 "Decisions"; the Admin Panel screen is P5 | — |
 | §4.5 / G03 / G11 | Router, breaker (5/60s, **admin-configurable**), fallback, `ai_health_checks` persisted | Built; **configurability ✔ (P3, `system_settings`, per-provider, live)**; persistence ✔ (P2); health stage + fallback model ✔ (P3) | — |
 | §4.6 / G04 / G09 / G10 | Comparison, scoring axes, placeholders, footer actions, model badge | Built; "Save → History" missing; "Why they disagree" is Post-MVP (P3 §27) | P12/P13 |
 | §4.7 | Reasoning pipeline | Built | — |
@@ -63,7 +63,7 @@ frontend build):
 | §7 | RAG pipeline + source tags | Built; hardening | P9 |
 | §8 | Six memory layers + delete/export | 1 of 6 | P10 |
 | §9 / G12 | Schema, relationships, indexing, retention | Schema complete (0001–0005); operational usage partial | P2, P10, P12 |
-| §10 / G08 / G13 | Named endpoints, 19 categories, contract shape | 33 routes (18 + 15 in P3) of the required set | P12 (see ENDPOINT_CHECKLIST.md) |
+| §10 / G08 / G13 | Named endpoints, 19 categories, contract shape | 36 routes (18 + 15 in P3 + 3 in P4) of the required set | P12 (see ENDPOINT_CHECKLIST.md) |
 
 ### Passage 4 G01–G16
 
@@ -79,7 +79,7 @@ frontend build):
 | G08 | **Done (P3)**: `/route`, models CRUD (admin, audited), `/compare`, snake_case probe fields | — | — |
 | G09 | Built except "Save → History" | History list + save | P12/P13 |
 | G12 | Schema ✔; see table below | Per-table ownership | P2/P10/P12 |
-| G13 | 33 of the required endpoints | Full reconciliation | P12 |
+| G13 | 36 of the required endpoints | Full reconciliation | P12 |
 | G14, G15, G16 | Missing documentation | Docs only, no runtime change | P14 |
 
 ### G12 — table ownership (not "make every count non-zero")
@@ -88,7 +88,7 @@ frontend build):
 |---|---|---|---|
 | users, roles, permissions, sessions | Auth | Yes | P1; expired-session purge **P2 ✔** |
 | ai_providers, ai_models | Router/registry | **Yes (P3 ✔)** — the database is the registry's system of record: loaded at startup + every `RUNTIME_CONFIG_REFRESH_SECONDS` + on every admin write; catalogue seeded once (`system_settings.model_catalogue_seeded`) | P12/P13 read-side dashboards |
-| ai_provider_settings | Provider admin | **Yes (P3 ✔)** — API key (encrypted), base URL, timeout, retries, region; admin override > environment | P4 adds the local-runtime fields (the table has no jsonb column: P4 decides between one in 0008 or `ai_models.config`) |
+| ai_provider_settings | Provider admin | **Yes (P3 ✔)** — API key (encrypted), base URL, timeout, retries, region; admin override > environment | **P4 ✔** added `local_runtime jsonb` (migration 0008) — the admin-managed local-runtime object |
 | ai_routing_rules, ai_fallback_rules | Router | **No — decided dormant in P3** (see P3 "Decisions") | revisit only if Passage 2's admin routing spec defines their semantics |
 | ai_health_checks | Router monitoring | **Yes — written by provider probes (P2 ✔)** | P12/P13 read it |
 | ai_comparisons, ai_comparison_results | Comparison | Yes | — |
@@ -176,12 +176,26 @@ the Admin Panel is split: provider/model administration (P5) lands as soon as it
   - *`region` is stored but consumed by nothing* — it is reserved for the Vertex AI initialisation P1 §4.3.1 mentions; not wired to anything just to make the column look used. A Gemma `baseUrl` override applies to the **local runtime** URL (the hosted transport has none); Grok's must be `https` (the key is sent there).
 - **Not live-verified (external dependency):** both vendors' model-list endpoints (`GET {xAI}/models`, the Google SDK `models.list`) and a real xAI/Google key were unavailable; the poll's decisions are tested against fake lists, the two list readers against an httpx mock transport / their no-credential paths. Code complete, integration path complete, live verification blocked.
 
-### P4 — Local/offline runtimes (Custom AI + Gemma 4)
+### P4 — Local/offline runtimes (Custom AI + Gemma 4) — **DONE**
 - **Objective:** real local operation, not just a transport.
 - **P1 §:** 4.1, 4.3.1, 4.4, 4.4.1. **P4:** G02 (Gemma list), G03 (both Gemma transports).
 - **Depends on:** P3 (settings + registry persistence).
 - **Work:** runtime catalog (llama.cpp, MLX, LiteRT-LM [E2B/E4B only], vLLM, Ollama; others listed as alternates) as descriptors over one OpenAI-compatible local transport; the 14 admin fields persisted (path, runtime, host, port, model id, quantization, GPU/CPU, context, enable, offline toggle, health, availability, resource display, fallback); reachability probe → controlled fallback/error; always tag `local_model`; Custom AI keyless when local; Gemma hosted gets timeout/retry parity; Gemma stays "Gemma 4", never "Gemini".
 - **Tests:** against an in-process OpenAI-compatible fake server (mock-tested; live runtime verification blocked — no runtime/GPU/weights in the sandbox, stated plainly).
+- **Delivered:** migration `0008_local_runtime.sql` (`ai_provider_settings.local_runtime jsonb`, `ai_health_checks.transport`); `providers/local_runtime.py` (catalog, config, validation, resource estimate, launch hint, probe, availability, the transport); Gemma 4 and Custom AI rewritten onto it; hosted Gemma timeout/retry parity (`retry_sdk_call`); **3 new routes** (`GET /api/ai/local-runtimes`, `GET|PATCH /api/ai/providers/{id}/local-runtime`) + `?transport=` on `/test` and `/health`; Gemma health reports both transports, one `ai_health_checks` row each. 230 new tests (139 module · 58 provider · 33 HTTP); every fix mutation-checked (21/21).
+- **Decisions (and why):**
+  - *The API reads runtimes; it does not run them.* Passage 1's admin list asks for quantization, GPU/CPU and context "configuration", but those are set when the runtime is launched. They are stored as **declarations** that drive the resource estimate and a reference launch command (shown, never executed — the API starts no processes). The fields that change behaviour are the host/port/runtime/model identifier/enable/offline/fallback ones.
+  - *Which transport answers (Gemma 4):* offline mode (hard constraint, beats the environment) → `GEMMA_TRANSPORT` → admin "enabled" → hosted. There is no hosted→local failover: it would make a result's source tag mean two things. A runtime that is down yields a controlled `LocalRuntimeUnreachableError` → mock fallback tagged `fallback` (single mode) or an `unavailable`/`runtime_unreachable` slot (comparison), never a `local_model` pretence.
+  - *The runtime's own model name:* a runtime names models its own way (an Ollama tag is not a Google model id). When the admin sets `modelName` the router's registry-based selection/substitution is bypassed for that provider, and a model the runtime lacks falls back to `fallbackModelName` — reported in `model`/`validationWarnings`, never hidden. A model missing from a **local** runtime is **not** retired (it is not installed there; nothing was withdrawn upstream).
+  - *The Google key is never sent to a local runtime* (a mistyped host must not receive it); Custom AI sends only its own key, only if configured.
+  - *Offline mode:* Gemma 4 constructs no hosted client, probes no hosted transport and polls no Google model list; Custom AI becomes unavailable if its endpoint is not a local runtime (reported as `not_configured`, "offline mode is on…").
+  - *SSRF-conscious host validation:* a bare hostname/IP only; link-local (incl. the cloud-metadata address), multicast, unspecified and numeric/hex host forms are refused. Private LAN addresses are allowed — that is what a LAN runtime is. (Admin-only; DNS-rebinding to a link-local address is not defended.)
+  - *No proxy for loopback:* local-runtime calls to a loopback host ignore `HTTP(S)_PROXY`.
+  - *Resource display is an estimate of the arithmetic only:* parameters × bits-per-weight ÷ 8, +20% headroom, **excluding the KV cache** (which depends on architecture details this module does not have) — said in the response. E2B/E4B names give *effective* parameters, flagged as a lower bound.
+  - *Ports:* a runtime's default port is stated only where the project's own default is known (llama.cpp 8080, MLX 8080, vLLM 8000, Ollama 11434, SGLang 30000, LM Studio 1234); LiteRT-LM, NIM and Docker have none, so enabling one requires a port.
+  - *Hugging Face Transformers and Unsloth are listed but not selectable* — a library and a fine-tuning toolkit are not OpenAI-compatible servers (Passage 1's own characterisation).
+  - *Passage 1 leaves Gemma-as-Custom-AI's-reference-model "for a later decision"* — not decided here; Custom AI's host/port is independent, so pointing it at Gemma's runtime is possible.
+- **Not live-verified (external dependency):** no llama.cpp / MLX / LiteRT-LM / vLLM / Ollama server, GPU or model weights exist in the sandbox, so none was called; the OpenAI-compatible protocol and the runtime failure modes (down, no models endpoint, 401, 404-not-pulled, 5xx, slow) are tested against an in-process server over real sockets. The runtimes' default ports and `launchHint` commands are from their projects' documented defaults and unverified here. Hosted Gemma is tested against a fake `google-genai` client. Code complete, integration path complete, live verification blocked.
 
 ### P5 — Admin Panel foundation + provider/model/runtime administration (increment A)
 - **Objective:** the UI surface to test P3/P4 against (G15 rationale).
@@ -254,7 +268,7 @@ the Admin Panel is split: provider/model administration (P5) lands as soon as it
 | 15 | `normalize_confidence(1)` = 100 | D5 (owner call) |
 | — | Timing side-channel on unknown-email login | **P1 ✔** |
 | — | `sessions.token_hash` unindexed on the hot path | **P1 ✔** (0005) |
-| — | Gemma hosted path has no timeout/retry | P4 |
+| — | Gemma hosted path has no timeout/retry | **P4 ✔** (`retry_sdk_call`; admin timeout/retry overrides apply) |
 | — | `close_pool()` never called; `get_pool` race | **P2 ✔** |
 | 19 | Persisted bars are never refreshed: once 60 exist, `get_or_refresh_bars` returns them forever, so every symbol is permanently "stale" after 2 days; `compute_freshness`'s docstring assumes a refresh path that does not exist. *Found while validating P1/P4 against the code; not in the earlier plan.* | P7 |
 | 20 | `lib/types.ts` omits what the API returns (regime, structure, risk, contradictingEvidence, validationWarnings, knowledgeSources, transport, `latencyMs`, `reasonCode`) and its `source` union lacks `"fallback"`/`"cache"`; the UI renders none of it | P5 |
@@ -265,7 +279,11 @@ the Admin Panel is split: provider/model administration (P5) lands as soon as it
 | 25 | Root `README.md` and `infra/migrations/README.md` are stale (RAG/breaker "Not built", "3 migrations"/"One migration") | P14 |
 | 26 | `GrokProvider._maybe_mark_retired` flipped a model to `retired` on *any* 400/404 whose text contained "model" — e.g. a mistyped base URL would have retired a working model once the flip was persisted | **P3 ✔** (conservative classifier) |
 | 27 | `ai_health_checks` and `error_logs` have no retention (P2's purge covers sessions/memories only); every admin probe appends a row | P12 (with the monitoring reads) |
-| 28 | `GemmaProvider.list_available_models` (Google SDK `models.list`) and the SDK's exception shape are unverified against a real key | P4/P6 live check |
+| 28 | `GemmaProvider.list_available_models` (Google SDK `models.list`) and the SDK's exception shape are unverified against a real key (P4 added a fake-client test for the retry/classification logic, not a live one) | live check |
+| 29 | Custom AI decided "is this endpoint local?" by looking for the word `localhost`/`127.0.0.1` ANYWHERE in the URL, so `https://localhost.evil.example/v1` was tagged `local_model` and allowed without an API key | **P4 ✔** (hostname is parsed) |
+| 30 | The Admin Panel's Grok offline row used a hyphen ("Unavailable - hosted API only"); Passage 1 §4.4 specifies "Unavailable — hosted API only" | **P4 ✔** |
+| 31 | `custom_ai_provider.py`'s docstring claimed an orchestrator in `app/agent/orchestrator.py` existed | **P4 ✔** (reworded: P6) |
+| 32 | `GET /api/ai/providers` `configured` is true for a local-transport provider whenever a URL exists — it says nothing about reachability (by design: the list is public and must not probe). Reachability lives in the admin local-runtime view and `/health` | note |
 
 ## 5. Progress
 
@@ -275,4 +293,5 @@ the Admin Panel is split: provider/model administration (P5) lands as soon as it
 | H1 — knowledge-search NaN hotfix | **DONE** — requires P1; see `apps/api/app/rag/{tokenize,maintenance}.py` |
 | P2 — persistence hygiene & operational foundations | **DONE** — requires P1 + H1; migration `0006` |
 | P3 — provider settings, model registry persistence, Models CRUD, named endpoints | **DONE** — requires P2; migration `0007`, `cryptography` dependency |
-| P4 – P15 | Pending (resume at **P4**) |
+| P4 — local/offline runtimes (Gemma 4 + Custom AI) | **DONE** — requires P3; migration `0008` |
+| P5 – P15 | Pending (resume at **P5**) |

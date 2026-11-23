@@ -29,6 +29,7 @@ async def record_health_check(
     ok: bool,
     latency_ms: float | None,
     detail: str | None,
+    transport: str | None = None,
 ) -> bool:
     if not is_db_configured():
         return False
@@ -40,14 +41,15 @@ async def record_health_check(
         pool = await get_pool()
         await pool.execute(
             """
-            INSERT INTO ai_health_checks (provider_id, model_id, status, latency_ms, error_detail)
-            VALUES ($1, $2, $3, $4, $5)
+            INSERT INTO ai_health_checks (provider_id, model_id, status, latency_ms, error_detail, transport)
+            VALUES ($1, $2, $3, $4, $5, $6)
             """,
             provider_db_id,
             model_db_id,
             "ok" if ok else "down",
             round(latency_ms) if latency_ms is not None else None,
             None if ok else (detail or "")[:1000].replace("\x00", ""),
+            transport if transport in ("hosted_api", "local_model") else None,
         )
         return True
     except Exception as err:  # noqa: BLE001

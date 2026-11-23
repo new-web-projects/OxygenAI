@@ -43,9 +43,11 @@ existing behaviour for anyone using the product today.
 
 from __future__ import annotations
 
+import os
+from typing import Any
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from ..db.audit import record_audit
 from ..db.health import record_health_check
@@ -56,7 +58,23 @@ from ..db.provider_settings import (
 )
 from ..db.system_settings import delete_setting, get_setting, set_setting
 from ..errors import ConfigurationError, NotFoundError, ValidationError
+from ..providers.base import HealthResult, TransportHealth
 from ..providers.circuit_breaker import get_circuit_breakers
+from ..providers.local_runtime import (
+    LOCAL_CAPABLE_PROVIDERS,
+    OFFLINE_UNAVAILABLE_REASON,
+    RUNTIME_CATALOG,
+    LocalRuntimeConfig,
+    estimate_resources,
+    get_runtime,
+    is_loopback_host,
+    launch_hint,
+    model_availability,
+    probe_runtime,
+    runtime_to_json,
+    server_is_apple_silicon,
+    validate_config,
+)
 from ..providers.model_health import get_model_health
 from ..providers.provider_settings import (
     api_key_source,
@@ -83,6 +101,8 @@ from ..providers.runtime_config import (
 from ..schemas import (
     BreakerSettingsRequest,
     HealthResponse,
+    LocalRuntimePatchRequest,
+    TransportHealthItem,
     ProviderPatchRequest,
     ProviderSettingsPatchRequest,
     RouteDecisionResponse,
@@ -137,33 +157,82 @@ async def route(body: RouteRequest) -> RouteResponse:
     return RouteResponse(mode="multi" if len(ids) > 1 else ids[0], decisions=decisions)
 
 
+async def _probe_named_transport(provider, provider_id: str, transport: str) -> HealthResult:
+    """`?transport=` — probe ONE transport of a provider that has two (Gemma 4)."""
+    if provider_id != "gemma":
+        raise ValidationError(f"'{provider_id}' has a single transport; omit the transport parameter")
+    if transport not in ("hosted_api", "local_model"):
+        raise ValidationError("transport must be 'hosted_api' or 'local_model'")
+    probed = await provider.probe(transport)
+    return HealthResult(
+        ok=probed.ok, latency_ms=probed.latency_ms, model_checked=probed.model_checked,
+        detail=probed.detail, transport=probed.transport, transports=[probed],
+    )
+
+
+def _transport_items(result: HealthResult) -> list[TransportHealth]:
+    """Every transport the result speaks for (a single-transport provider speaks for one)."""
+    if result.transports:
+        return list(result.transports)
+    if result.transport in ("hosted_api", "local_model"):
+        return [TransportHealth(result.transport, result.ok, result.latency_ms, result.model_checked, result.detail)]  # type: ignore[arg-type]
+    return []
+
+
 @router.post("/{provider_id}/test", dependencies=[Depends(require_role("admin"))])
-async def test_provider(provider_id: str) -> HealthResponse:
+async def test_provider(
+    provider_id: str,
+    transport: str | None = Query(
+        default=None, description="Probe one transport only (Gemma 4: hosted_api | local_model)"
+    ),
+) -> HealthResponse:
     if provider_id not in provider_ids():
         raise NotFoundError(f"Unknown provider id: {provider_id}")
     provider = get_provider_strict(provider_id)
-    result = await provider.health_check()
+    result = (
+        await _probe_named_transport(provider, provider_id, transport)
+        if transport is not None
+        else await provider.health_check()
+    )
+    items = _transport_items(result)
     # What a probe learns about a model feeds the router's health stage (providers/model_health.py).
     # An unconfigured provider says nothing about its model, so it is not recorded.
-    if provider.is_configured() and result.model_checked not in (None, "", "unset"):
-        get_model_health().record_probe(provider_id, str(result.model_checked), result.ok, result.detail)
-    # Passage 1 §9.1: probe history is persisted for the monitoring dashboard.
-    # Best-effort — the probe result below is returned either way.
-    await record_health_check(
-        provider_id, result.model_checked, result.ok, result.latency_ms, result.detail
-    )
+    if provider.is_configured():
+        for item in items:
+            if item.probed and item.model_checked not in (None, "", "unset"):
+                get_model_health().record_probe(provider_id, str(item.model_checked), item.ok, item.detail)
+    # Passage 1 §9.1: probe history is persisted for the monitoring dashboard — one row per
+    # transport actually probed (migration 0008 records which). Best-effort: the result below is
+    # returned either way.
+    if items:
+        for item in items:
+            if item.probed:
+                await record_health_check(
+                    provider_id, item.model_checked, item.ok, item.latency_ms, item.detail, item.transport
+                )
+    else:
+        await record_health_check(provider_id, result.model_checked, result.ok, result.latency_ms, result.detail)
     return HealthResponse(
         ok=result.ok,
         latencyMs=result.latency_ms,
         modelChecked=result.model_checked,
         detail=result.detail,
         transport=result.transport,
+        transports=[
+            TransportHealthItem(
+                transport=i.transport, ok=i.ok, latencyMs=i.latency_ms, modelChecked=i.model_checked,
+                detail=i.detail, probed=i.probed,
+            )
+            for i in result.transports
+        ],
     )
 
 
 @router.get("/{provider_id}/health", dependencies=[Depends(require_role("admin"))])
-async def provider_health(provider_id: str) -> HealthResponse:
-    return await test_provider(provider_id)
+async def provider_health(
+    provider_id: str, transport: str | None = Query(default=None)
+) -> HealthResponse:
+    return await test_provider(provider_id, transport)
 
 
 # ---------------------------------------------------------------------------
@@ -419,3 +488,178 @@ async def reset_circuit_breaker(
         after={"state": "closed"},
     )
     return {"providerId": provider_id, "state": "closed"}
+
+
+# ---------------------------------------------------------------------------
+# P4 — local / offline runtimes (Passage 1 §4.4, §4.4.1)
+# ---------------------------------------------------------------------------
+
+# Passage 1 §4.4.1's own recommendations, verbatim in effect: llama.cpp for server/CPU and general
+# portability, MLX for Apple Silicon, vLLM when a GPU server is already planned, Ollama for
+# desktop/workstation development, LiteRT-LM for a future edge/desktop-app target.
+_RECOMMENDED = {
+    "serverCpu": "llama.cpp",
+    "appleSilicon": "mlx",
+    "gpuServer": "vllm",
+    "desktopDevelopment": "ollama",
+    "edge": "litert-lm",
+}
+
+
+@router.get("/local-runtimes")
+async def list_local_runtimes(_admin: AuthenticatedUser = Depends(require_role("admin"))) -> dict:
+    """The runtime catalog the admin chooses from (reference data; no live probing)."""
+    return {
+        "runtimes": [runtime_to_json(r) for r in RUNTIME_CATALOG],
+        "recommended": _RECOMMENDED,
+        "capableProviders": list(LOCAL_CAPABLE_PROVIDERS),
+        "serverPlatform": {"appleSilicon": server_is_apple_silicon()},
+        "offlineUnavailableReason": OFFLINE_UNAVAILABLE_REASON,
+    }
+
+
+def _local_capable(provider_id: str) -> str:
+    if provider_id not in VALID_PROVIDER_IDS:
+        raise NotFoundError(f"Unknown provider id: {provider_id}")
+    if provider_id == "grok":
+        raise ValidationError(OFFLINE_UNAVAILABLE_REASON)
+    if provider_id not in LOCAL_CAPABLE_PROVIDERS:
+        raise ValidationError("The offline mock provider has no local runtime to administer")
+    return provider_id
+
+
+def _provider_url_info(provider_id: str, provider: Any) -> tuple[str, str]:
+    return provider.local_base_url_info() if provider_id == "gemma" else provider.base_url_info()
+
+
+def _transport_source(provider_id: str, provider: Any, cfg: LocalRuntimeConfig | None) -> str:
+    if provider_id == "gemma":
+        return provider.transport_source()
+    if provider.offline_mode():
+        return "admin_offline_mode"
+    if cfg and (cfg.enabled or cfg.host):
+        return "admin_enabled"
+    return "environment" if os.environ.get("CUSTOM_AI_SOURCE_TAG", "").strip() else "default"
+
+
+async def _local_runtime_view(provider_id: str, *, probe: bool) -> dict:
+    """
+    Everything the Admin Panel's local-runtime screen needs for one provider: the stored
+    configuration, what is EFFECTIVE (and where each value comes from), the runtime's catalog entry,
+    the resource estimate, a reference launch command, and — when `probe` — a live reachability and
+    model-availability check. Never contains a credential.
+    """
+    provider: Any = get_provider_strict(provider_id)
+    cfg = get_overrides(provider_id).local_runtime
+    url, url_source = _provider_url_info(provider_id, provider)
+    transport = provider.transport() if provider_id == "gemma" else provider.source_tag()
+    model_name = (cfg.model_name if cfg and cfg.model_name else None) or (
+        provider.model_id() if provider_id == "custom" else provider._model_id()
+    )
+    effective_cfg = cfg or LocalRuntimeConfig()
+    descriptor = get_runtime(effective_cfg.runtime)
+    check = validate_config(provider_id, effective_cfg) if cfg else None
+
+    probe_view = None
+    availability = {"status": "not_checked", "detail": "Pass probe=true to check the runtime."}
+    if probe:
+        api_key = provider.api_key() if provider_id == "custom" else ""
+        result = await probe_runtime(url, api_key=api_key, timeout=3.0)
+        probe_view = {
+            "status": result.status, "latencyMs": result.latency_ms, "detail": result.detail,
+            "httpStatus": result.http_status, "authRequired": result.auth_required,
+            "modelsListed": list(result.models) if result.models is not None else None,
+        }
+        availability = model_availability(result, model_name, effective_cfg.runtime)
+
+    model_path_exists = None
+    if effective_cfg.model_path and is_loopback_host(urlparse(url).hostname):
+        # Only for a runtime on THIS machine: the one case where the path can be checked at all.
+        model_path_exists = os.path.exists(effective_cfg.model_path)
+
+    return {
+        "providerId": provider_id,
+        "supported": True,
+        "offline": {"available": True, "reason": None},
+        "config": cfg.to_json() if cfg else None,
+        "effective": {
+            "transport": transport,
+            "transportSource": _transport_source(provider_id, provider, cfg),
+            "baseUrl": url,
+            "baseUrlSource": url_source,
+            "modelName": model_name,
+            "localInferenceEnabled": bool(cfg and cfg.active),
+            "offlineMode": bool(cfg and cfg.offline_mode),
+            "hostedCallsPermitted": not (cfg and cfg.offline_mode),
+            "fallbackModelName": cfg.fallback_model_name if cfg else None,
+        },
+        "runtime": runtime_to_json(descriptor) if descriptor else None,
+        "resources": estimate_resources(effective_cfg, model_name),
+        "launchHint": launch_hint(effective_cfg) if cfg else None,
+        "availability": {**availability, "modelPathExists": model_path_exists},
+        "probe": probe_view,
+        "warnings": check.warnings if check else [],
+        "errors": check.errors if check else [],
+        "notes": [
+            "The runtime is configured when it is launched; this API reads it. Quantization, GPU/CPU and "
+            "context are declarations that drive the resource estimate and the reference launch command, "
+            "which is never executed.",
+        ],
+    }
+
+
+@router.get("/providers/{provider_id}/local-runtime")
+async def get_local_runtime_view(
+    provider_id: str,
+    probe: bool = Query(default=True, description="Probe the runtime now (reachability + model availability)"),
+    _admin: AuthenticatedUser = Depends(require_role("admin")),
+) -> dict:
+    if provider_id not in VALID_PROVIDER_IDS:
+        raise NotFoundError(f"Unknown provider id: {provider_id}")
+    if provider_id == "grok":
+        # Passage 1 §4.4: Grok's offline row renders as unavailable, not as a toggle.
+        return {"providerId": "grok", "supported": False, "offline": {"available": False, "reason": OFFLINE_UNAVAILABLE_REASON}}
+    _local_capable(provider_id)
+    return await _local_runtime_view(provider_id, probe=probe)
+
+
+@router.patch("/providers/{provider_id}/local-runtime")
+async def patch_local_runtime(
+    provider_id: str,
+    body: LocalRuntimePatchRequest,
+    admin: AuthenticatedUser = Depends(require_role("admin")),
+) -> dict:
+    _local_capable(provider_id)
+    provided = body.model_fields_set
+    if not provided:
+        raise ValidationError("No fields were provided")
+
+    row = await get_provider_settings(provider_id)
+    before_json = dict(row.local_runtime) if row and row.local_runtime else {}
+    merged = dict(before_json)
+    for name in provided:
+        value = getattr(body, name)
+        if value is None:
+            merged.pop(name, None)  # an explicit null clears the field back to its default
+        else:
+            merged[name] = value.strip() if isinstance(value, str) else value
+    cfg = LocalRuntimeConfig.from_json(merged) or LocalRuntimeConfig()
+
+    check = validate_config(provider_id, cfg)
+    if check.errors:
+        raise ValidationError(
+            "; ".join(check.errors), details={"errors": check.errors, "warnings": check.warnings}
+        )
+    stored = None if cfg == LocalRuntimeConfig() else cfg.to_json()
+    _, after = await upsert_provider_settings(provider_id, admin.id, local_runtime=stored)
+    await record_audit(
+        actor_id=admin.id,
+        action="provider.local_runtime_update",
+        resource=f"ai_provider:{provider_id}",
+        before=before_json,
+        after=after.local_runtime or {},
+    )
+    await reload_provider_settings()
+    view = await _local_runtime_view(provider_id, probe=False)
+    view["warnings"] = check.warnings
+    return view

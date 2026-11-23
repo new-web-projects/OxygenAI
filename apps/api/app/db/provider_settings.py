@@ -10,6 +10,7 @@ returns plaintext, and nothing here logs a value.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -22,7 +23,7 @@ from .signals import get_or_seed_provider
 # Sentinel for "this field was not part of the update" (None means "clear it").
 UNSET: Any = object()
 
-_FIELDS = ("api_key_encrypted", "timeout_ms", "retry_count", "base_url", "region")
+_FIELDS = ("api_key_encrypted", "timeout_ms", "retry_count", "base_url", "region", "local_runtime")
 
 
 @dataclass
@@ -35,16 +36,19 @@ class ProviderSettingsRow:
     region: str | None
     updated_by: str | None
     updated_at: datetime | None
+    # The admin-managed local-runtime object (migration 0008), as stored; None when none is.
+    local_runtime: dict[str, Any] | None = None
 
 
 _SELECT = """
 SELECT p.name AS provider, s.api_key_encrypted, s.timeout_ms, s.retry_count, s.base_url,
-       s.region, s.updated_by, s.updated_at
+       s.region, s.local_runtime, s.updated_by, s.updated_at
   FROM ai_provider_settings s JOIN ai_providers p ON p.id = s.provider_id
 """
 
 
 def _row(record: asyncpg.Record) -> ProviderSettingsRow:
+    local = record["local_runtime"]
     return ProviderSettingsRow(
         provider=record["provider"],
         api_key_encrypted=record["api_key_encrypted"],
@@ -54,6 +58,7 @@ def _row(record: asyncpg.Record) -> ProviderSettingsRow:
         region=record["region"],
         updated_by=str(record["updated_by"]) if record["updated_by"] else None,
         updated_at=record["updated_at"],
+        local_runtime=json.loads(local) if isinstance(local, str) else local,
     )
 
 
@@ -83,15 +88,20 @@ async def upsert_provider_settings(
 
     columns = list(fields)
     insert_cols = ["provider_id", "updated_by", *columns]
-    placeholders = ", ".join(f"${i}" for i in range(1, len(insert_cols) + 1))
+    # `local_runtime` is a jsonb object: pass JSON text and cast it.
+    placeholders = ", ".join(
+        f"${i}::jsonb" if insert_cols[i - 1] == "local_runtime" else f"${i}"
+        for i in range(1, len(insert_cols) + 1)
+    )
     updates = ", ".join([f"{c} = EXCLUDED.{c}" for c in columns] + ["updated_by = EXCLUDED.updated_by", "updated_at = now()"])
+    values = [json.dumps(fields[c]) if c == "local_runtime" and fields[c] is not None else fields[c] for c in columns]
     pool = await get_pool()
     await pool.execute(
         f"INSERT INTO ai_provider_settings ({', '.join(insert_cols)}) VALUES ({placeholders}) "
         f"ON CONFLICT (provider_id) DO UPDATE SET {updates}",
         provider_db_id,
         updated_by,
-        *[fields[c] for c in columns],
+        *values,
     )
     after = await get_provider_settings(provider)
     assert after is not None

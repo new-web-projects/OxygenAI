@@ -26,6 +26,7 @@ import os
 from dataclasses import dataclass, replace
 
 from ..observability import get_logger
+from .local_runtime import LocalRuntimeConfig
 from .transport import TransportPolicy
 
 logger = get_logger("providers.settings")
@@ -42,6 +43,8 @@ class ProviderOverrides:
     key_error: str | None = None
     # A key is stored in the database (whether or not it could be decrypted).
     key_stored: bool = False
+    # Admin-managed local-runtime configuration (Passage 1 §4.4.1; migration 0008). None = none stored.
+    local_runtime: LocalRuntimeConfig | None = None
 
 
 _overrides: dict[str, ProviderOverrides] = {}
@@ -55,6 +58,10 @@ def set_overrides(mapping: dict[str, ProviderOverrides]) -> None:
 
 def get_overrides(provider_id: str) -> ProviderOverrides:
     return _overrides.get(provider_id, ProviderOverrides())
+
+
+def get_local_runtime(provider_id: str) -> LocalRuntimeConfig | None:
+    return get_overrides(provider_id).local_runtime
 
 
 def set_provider_flags(mapping: dict[str, tuple[bool, int]]) -> None:

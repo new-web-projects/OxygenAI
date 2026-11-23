@@ -32,6 +32,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
+from .providers.local_runtime import LocalRuntimeUnreachableError
 from .providers.base import (
     AnalysisContext,
     ProviderDisabledError,
@@ -90,6 +91,8 @@ def _classify_failure(provider_id: str, err: BaseException) -> ComparisonSlotUna
         return ComparisonSlotUnavailable(
             providerId=provider_id, reason=str(err), reasonCode="not_configured"
         )
+    if isinstance(err, LocalRuntimeUnreachableError):
+        return ComparisonSlotUnavailable(providerId=provider_id, reason=str(err), reasonCode="runtime_unreachable")
     if isinstance(err, ProviderDisabledError):
         return ComparisonSlotUnavailable(providerId=provider_id, reason=str(err), reasonCode="disabled")
     if isinstance(err, ProviderNoModelError):

@@ -91,6 +91,24 @@ class ProviderReasoning:
     contradicting_evidence: list[str] = field(default_factory=list)
     # Populated when the provider used registered tools (Passage 1 §4.8).
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    # Set by a provider that answered with a model other than the one it was asked to use (a local
+    # runtime's configured fallback model): the model that actually answered, and why. The router
+    # reports both — the analysis must not claim the primary model said something it did not.
+    model_used: str | None = None
+    model_note: str | None = None
+
+
+@dataclass
+class TransportHealth:
+    """One transport's probe result (Passage 1 §10: Gemma's health "reports both hosted and local-runtime")."""
+
+    transport: Literal["hosted_api", "local_model"]
+    ok: bool
+    latency_ms: float | None
+    model_checked: str | None
+    detail: str
+    # False when this transport is not the one in use and was not probed (e.g. hosted, in offline mode).
+    probed: bool = True
 
 
 @dataclass
@@ -102,6 +120,8 @@ class HealthResult:
     model_checked: str | None
     detail: str
     transport: Literal["hosted_api", "local_model", "none"] = "none"
+    # Per-transport detail for a provider with more than one (Gemma). Empty for the others.
+    transports: list[TransportHealth] = field(default_factory=list)
 
 
 @runtime_checkable

@@ -406,7 +406,9 @@ async def test_a_fallback_model_answer_is_reported_in_the_warnings(p3_client, p3
 
 
 @pytest.mark.asyncio
-async def test_a_failed_admin_probe_feeds_the_routers_health_stage(p3_client, p3_accounts, p3_admin_state, monkeypatch):
+async def test_a_failed_admin_probe_feeds_the_routers_health_stage(
+    p3_client, p3_accounts, p3_admin_state, health_history_cleanup, monkeypatch
+):
     from app.providers.base import HealthResult
     from app.providers.grok_provider import GrokProvider
     from app.providers.registry import select_call_model
@@ -431,7 +433,7 @@ async def test_a_failed_admin_probe_feeds_the_routers_health_stage(p3_client, p3
 
 
 @pytest.mark.asyncio
-async def test_an_unconfigured_probe_does_not_poison_model_health(p3_client, p3_accounts, p3_admin_state):
+async def test_an_unconfigured_probe_does_not_poison_model_health(p3_client, p3_accounts, p3_admin_state, health_history_cleanup):
     from app.providers.registry import select_call_model
 
     _, admin = await p3_accounts(p3_client, role="admin")
@@ -441,7 +443,7 @@ async def test_an_unconfigured_probe_does_not_poison_model_health(p3_client, p3_
 
 
 @pytest.mark.asyncio
-async def test_probe_responses_carry_both_field_spellings(p3_client, p3_accounts):
+async def test_probe_responses_carry_both_field_spellings(p3_client, p3_accounts, health_history_cleanup):
     _, admin = await p3_accounts(p3_client, role="admin")
     body = (await p3_client.post("/api/ai/mock/test", headers=admin)).json()
     assert body["ok"] is True and body["latency_ms"] == body["latencyMs"] and body["model_checked"] == body["modelChecked"] == "mock-v1"
