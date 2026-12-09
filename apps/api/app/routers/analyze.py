@@ -48,7 +48,7 @@ from ..db.client import is_db_configured
 from ..db.comparisons import build_scores_record, save_comparison
 from ..db.conversations import create_conversation
 from ..db.indicators_db import persist_indicator_bundle
-from ..db.market_data import get_or_create_instrument, get_recent_bars, insert_bars
+from ..db.market_data import get_or_create_instrument, get_recent_bars, replace_demo_bars_if_needed
 from ..db.signals import get_or_seed_model, save_signal
 from ..db.usage import record_usage
 from ..engine.pipeline import run_engine
@@ -85,21 +85,25 @@ logger = get_logger("routers.analyze")
 
 async def get_or_refresh_bars(symbol: str):
     """
-    Shared by both single- and multi-provider modes. Reads persisted bars
-    from the database when configured; generates and stores a fresh
-    (still-synthetic) set the first time a symbol is requested; falls
-    back to ephemeral synthetic data — cleanly, not a crash — if the
-    database isn't configured or a call to it fails.
+    Shared by both single- and multi-provider modes. Reads persisted bars from the database when
+    configured; (re)generates and stores a still-synthetic set the first time a symbol is requested
+    AND whenever the stored set has gone stale or incomplete (defect 19 -- it used to be returned
+    forever); falls back to ephemeral synthetic data -- cleanly, not a crash -- if the database
+    isn't configured or a call to it fails.
     """
     if not is_db_configured():
         return generate_synthetic_ohlcv(symbol, BARS_NEEDED), None, False
     try:
         instrument_id = await get_or_create_instrument(symbol)
         existing = await get_recent_bars(instrument_id, BARS_NEEDED)
-        if len(existing) >= BARS_NEEDED:
-            return existing, instrument_id, True
-        bars = generate_synthetic_ohlcv(symbol, BARS_NEEDED)
-        await insert_bars(instrument_id, bars)
+        if len(existing) >= BARS_NEEDED and not compute_freshness(existing[-1].timestamp):
+            return existing, instrument_id, True  # the common case: no lock, no write
+        bars, _refreshed = await replace_demo_bars_if_needed(
+            instrument_id,
+            lambda: generate_synthetic_ohlcv(symbol, BARS_NEEDED),
+            needed=BARS_NEEDED,
+            is_stale=compute_freshness,
+        )
         return bars, instrument_id, True
     except Exception as err:  # noqa: BLE001 — deliberate: any DB failure degrades, never crashes the request
         logger.warning(

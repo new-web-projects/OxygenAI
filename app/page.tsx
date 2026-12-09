@@ -1,14 +1,24 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { AnalysisDetails, ModelBadge } from "@/app/components/AnalysisDetails";
 import AuthPanel from "@/app/components/AuthPanel";
 import { SessionExpiredError, apiFetch, fetchHealth, fetchMe, logout } from "@/lib/api";
+import {
+  buildModelDisplayNames,
+  formatLatencySummary,
+  formatMs,
+  formatRetryAfter,
+  formatScoreAxis,
+  reasonInfo,
+} from "@/lib/analysis-view";
 import type {
   ApiHealth,
   AuthUser,
   ComparisonFeedback,
   ComparisonResponse,
   ComparisonSlot,
+  ScoreAxis,
   TradeAnalysis,
 } from "@/lib/types";
 
@@ -84,6 +94,26 @@ export default function Home() {
   const [health, setHealth] = useState<ApiHealth | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [gateNotice, setGateNotice] = useState<string | null>(null);
+
+  // modelId → the admin-managed display name, for the active-model badge on every answer
+  // (Passage 4 §3.6). Cosmetic: if this fails, the badge simply shows the raw model id.
+  const [modelNames, setModelNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (gate !== "ready") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch("/api/ai/providers");
+        if (!res.ok || cancelled) return;
+        setModelNames(buildModelDisplayNames(await res.json()));
+      } catch {
+        // Not worth interrupting the user for a badge label.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [gate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -216,6 +246,14 @@ export default function Home() {
             <span>
               {user.email} · {user.role}
             </span>
+            {user.role === "admin" && (
+              <a
+                href="/admin"
+                className="rounded border border-[#232830] px-2 py-1 transition hover:border-[#4FD1C5] hover:text-[#E8EAED]"
+              >
+                Admin
+              </a>
+            )}
             <button
               type="button"
               onClick={signOut}
@@ -298,10 +336,11 @@ export default function Home() {
           </div>
         )}
 
-        {result && <ResultCard symbol={symbol.trim().toUpperCase()} result={result} />}
+        {result && <ResultCard symbol={symbol.trim().toUpperCase()} result={result} modelNames={modelNames} />}
         {comparison && (
           <ComparisonGrid
             data={comparison}
+            modelNames={modelNames}
             feedback={feedback}
             feedbackBusy={feedbackBusy}
             onRate={(rating) => submitFeedback(rating, undefined)}
@@ -327,7 +366,15 @@ function ModeTab({ active, onClick, label }: { active: boolean; onClick: () => v
   );
 }
 
-function ResultCard({ symbol, result }: { symbol: string; result: TradeAnalysis }) {
+function ResultCard({
+  symbol,
+  result,
+  modelNames,
+}: {
+  symbol: string;
+  result: TradeAnalysis;
+  modelNames: Record<string, string>;
+}) {
   const noSetup = result.status === "NO_VALID_SETUP";
   const dirColor =
     result.direction === "LONG" ? "#34D399" : result.direction === "SHORT" ? "#F87171" : "#FBBF24";
@@ -370,12 +417,16 @@ function ResultCard({ symbol, result }: { symbol: string; result: TradeAnalysis 
         </ul>
       )}
 
+      <AnalysisDetails analysis={result} />
+
       <MarketDataStrip symbol={symbol} analysis={result} />
 
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-[#232830] pt-3 font-mono text-[11px] text-[#5B6470]">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#232830] pt-3 font-mono text-[11px] text-[#5B6470]">
         <span>source: {result.source}</span>
         <span>provider: {result.provider}</span>
-        <span>model: {result.model}</span>
+        <span>
+          model: <ModelBadge analysis={result} displayNames={modelNames} />
+        </span>
         <span>rr: {result.riskReward ?? "n/a"}</span>
         <span>persisted: {result.persisted ? "yes" : "no"}</span>
       </div>
@@ -411,12 +462,14 @@ function Field({ label, value }: { label: string; value: number | null | undefin
 
 function ComparisonGrid({
   data,
+  modelNames,
   feedback,
   feedbackBusy,
   onRate,
   onPrefer,
 }: {
   data: ComparisonResponse;
+  modelNames: Record<string, string>;
   feedback: ComparisonFeedback | null;
   feedbackBusy: boolean;
   onRate: (rating: number) => void;
@@ -429,9 +482,12 @@ function ComparisonGrid({
 
   return (
     <div className="mt-6">
-      <p className="mb-3 font-mono text-[11px] text-[#5B6470]">
+      <p className="mb-1 font-mono text-[11px] text-[#5B6470]">
         symbol: {data.symbol} · persisted: {data.persisted ? "yes" : "no"}
       </p>
+      {formatLatencySummary(data) && (
+        <p className="mb-3 font-mono text-[11px] text-[#5B6470]">{formatLatencySummary(data)}</p>
+      )}
       <div
         className="grid gap-3"
         style={{ gridTemplateColumns: `repeat(${data.results.length}, minmax(0, 1fr))` }}
@@ -441,6 +497,7 @@ function ComparisonGrid({
             key={slot.providerId}
             symbol={data.symbol}
             slot={slot}
+            modelNames={modelNames}
             preferred={feedback?.userChoiceProviderId === slot.providerId}
             canPrefer={feedbackAvailable && !feedbackBusy}
             onPrefer={() => onPrefer(slot.providerId)}
@@ -480,24 +537,30 @@ function ComparisonGrid({
 function ComparisonColumn({
   symbol,
   slot,
+  modelNames,
   preferred,
   canPrefer,
   onPrefer,
 }: {
   symbol: string;
   slot: ComparisonSlot;
+  modelNames: Record<string, string>;
   preferred: boolean;
   canPrefer: boolean;
   onPrefer: () => void;
 }) {
   if (slot.outcome === "unavailable") {
+    const why = reasonInfo(slot.reasonCode);
+    const retry = formatRetryAfter(slot.retryAfterSeconds);
     return (
       <div className="rounded-lg border border-[#232830] bg-[#12151B] p-4">
         <p className="font-mono text-xs uppercase tracking-widest text-[#5B6470]">{slot.providerId}</p>
         <p className="mt-3 inline-block rounded bg-[#FBBF24]/10 px-2 py-1 font-mono text-[11px] uppercase text-[#FBBF24]">
-          unavailable
+          {why?.label ?? "unavailable"}
         </p>
         <p className="mt-2 text-[11px] leading-relaxed text-[#5B6470]">{slot.reason}</p>
+        {why?.hint && <p className="mt-1 text-[11px] leading-relaxed text-[#7C8591]">{why.hint}</p>}
+        {retry && <p className="mt-1 font-mono text-[11px] text-[#FBBF24]">{retry}</p>}
       </div>
     );
   }
@@ -518,7 +581,7 @@ function ComparisonColumn({
           {/* Active-model badge (Passage 4 §3.6) — which model actually
               answered, not just which provider, since an admin-changed
               default shouldn't leave users guessing. */}
-          <p className="font-mono text-[10px] text-[#5B6470]">{analysis.model}</p>
+          <ModelBadge analysis={analysis} providerId={slot.providerId} displayNames={modelNames} />
         </div>
         <CopyButton getText={() => formatAnalysisAsText(symbol, slot.providerId, analysis)} />
       </div>
@@ -553,6 +616,8 @@ function ComparisonColumn({
         </ul>
       )}
 
+      <AnalysisDetails analysis={analysis} compact />
+
       <MarketDataStrip symbol={symbol} analysis={analysis} />
 
       <div className="mt-3 space-y-0.5 border-t border-[#232830] pt-2 font-mono text-[10px] text-[#5B6470]">
@@ -561,18 +626,15 @@ function ComparisonColumn({
         <ScoreRow label="risk/reward quality" value={scores.riskRewardQuality} />
         <ScoreRow label="rule compliance" value={scores.ruleCompliance} />
         <ScoreRow label="explanation consistency" value={scores.explanationConsistency} />
-        <p className="flex justify-between">
-          <span>historical validation</span>
-          <span>not enough data</span>
-        </p>
-        <p className="flex justify-between">
-          <span>prediction outcome</span>
-          <span>not enough data</span>
-        </p>
-        <p className="flex justify-between">
-          <span>confidence calibration</span>
-          <span>not enough data</span>
-        </p>
+        <AxisRow label="historical validation" value={scores.historicalValidation} />
+        <AxisRow label="prediction outcome" value={scores.predictionOutcome} />
+        <AxisRow label="confidence calibration" value={scores.confidenceCalibration} />
+        {slot.latencyMs != null && (
+          <p className="flex justify-between">
+            <span>latency</span>
+            <span>{formatMs(slot.latencyMs)}</span>
+          </p>
+        )}
       </div>
 
       {canPrefer && (
@@ -590,6 +652,17 @@ function ComparisonColumn({
         </button>
       )}
     </div>
+  );
+}
+
+// A data-dependent axis shows its number once the API can compute one, and the specified
+// "not enough data" placeholder until then (Passage 4 §3.4, G10) — read from the response, not assumed.
+function AxisRow({ label, value }: { label: string; value: ScoreAxis | null }) {
+  return (
+    <p className="flex justify-between">
+      <span>{label}</span>
+      <span>{formatScoreAxis(value)}</span>
+    </p>
   );
 }
 

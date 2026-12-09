@@ -1,0 +1,1699 @@
+{
+ "health": {
+  "status": "ok",
+  "service": "oxygen-ai-api",
+  "databaseConfigured": true,
+  "authConfigured": true,
+  "authRequired": true,
+  "nativeLayerAvailable": false
+ },
+ "auth-me": {
+  "id": "951ebbca-196c-4818-a1a3-a0261c543dfe",
+  "email": "rec@example.com",
+  "role": "admin",
+  "status": "active"
+ },
+ "providers": [
+  {
+   "id": "custom",
+   "displayName": "Oxygen AI",
+   "configured": false,
+   "missingConfiguration": [
+    "CUSTOM_AI_BASE_URL",
+    "CUSTOM_AI_MODEL_ID",
+    "CUSTOM_AI_API_KEY (not required for a local runtime)"
+   ],
+   "isBlueprintProvider": true,
+   "supportsTools": true,
+   "supportsLocalRuntime": true,
+   "sourceTag": "hosted_api",
+   "defaultModelId": "unset",
+   "fallbackModelId": null,
+   "modelSelectionSource": "registry",
+   "enabled": true,
+   "priority": 0,
+   "models": [],
+   "offlineStatus": "Supported",
+   "offline": {
+    "available": true,
+    "enabled": false,
+    "offlineMode": false,
+    "transport": "hosted_api",
+    "reason": null
+   }
+  },
+  {
+   "id": "grok",
+   "displayName": "Grok (xAI)",
+   "configured": false,
+   "missingConfiguration": [
+    "XAI_API_KEY"
+   ],
+   "isBlueprintProvider": true,
+   "supportsTools": true,
+   "supportsLocalRuntime": false,
+   "sourceTag": "hosted_api",
+   "defaultModelId": "grok-4.6",
+   "fallbackModelId": "grok-4.3",
+   "modelSelectionSource": "registry",
+   "enabled": true,
+   "priority": 0,
+   "models": [
+    {
+     "id": "c9f792e7-7793-4f52-8485-c9aa3c1b9643",
+     "modelId": "grok-4.6",
+     "displayName": "Grok 4.6",
+     "status": "active",
+     "contextWindow": null,
+     "isDefault": true,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": true,
+     "redirectsTo": null,
+     "notes": ""
+    },
+    {
+     "id": "6391383d-da9a-42fd-b686-52944029e385",
+     "modelId": "grok-3",
+     "displayName": "Grok 3 (retired)",
+     "status": "retired",
+     "contextWindow": null,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": true,
+     "redirectsTo": "grok-4.3",
+     "notes": "Retired 15 May 2026."
+    },
+    {
+     "id": "bb85212a-10bb-4c9a-910b-cf6a49dec1dc",
+     "modelId": "grok-4-0709",
+     "displayName": "Grok 4 (0709, retired)",
+     "status": "retired",
+     "contextWindow": null,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": true,
+     "redirectsTo": "grok-4.3",
+     "notes": "Retired 15 May 2026."
+    },
+    {
+     "id": "12617c8d-6413-4ead-8a38-20f40c6e7f3b",
+     "modelId": "grok-4-1-fast",
+     "displayName": "Grok 4.1 Fast (retired)",
+     "status": "retired",
+     "contextWindow": null,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": true,
+     "redirectsTo": "grok-4.3",
+     "notes": "Retired 15 May 2026."
+    },
+    {
+     "id": "6fc8ad31-59dc-422c-be94-43c9cab8bf0c",
+     "modelId": "grok-4-6",
+     "displayName": "Grok 4.6 (URL form)",
+     "status": "deprecated",
+     "contextWindow": null,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": true,
+     "redirectsTo": "grok-4.6",
+     "notes": "URL-only spelling; must not be sent as the API model value."
+    },
+    {
+     "id": "74b0b7de-9dcd-4a58-96d6-15fecaab7bf8",
+     "modelId": "grok-4-fast",
+     "displayName": "Grok 4 Fast (retired)",
+     "status": "retired",
+     "contextWindow": null,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": true,
+     "redirectsTo": "grok-4.3",
+     "notes": "Retired 15 May 2026."
+    },
+    {
+     "id": "07489a70-ce14-49b0-8b75-58c59afa67e9",
+     "modelId": "grok-4.3",
+     "displayName": "Grok 4.3",
+     "status": "active",
+     "contextWindow": null,
+     "isDefault": false,
+     "isFallback": true,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": true,
+     "redirectsTo": null,
+     "notes": "Redirect target for the 15 May 2026 slug retirements; billed at 4.3 pricing."
+    },
+    {
+     "id": "173043e8-c150-48ff-897b-c34fb3d215cc",
+     "modelId": "grok-build-0.1",
+     "displayName": "Grok Build 0.1",
+     "status": "active",
+     "contextWindow": null,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": false,
+     "redirectsTo": null,
+     "notes": "Coding-oriented successor to grok-code-fast-1. Not for trading analysis."
+    },
+    {
+     "id": "fd45a2c0-dd1c-411a-9b8c-e4bc0ecdb284",
+     "modelId": "grok-code-fast-1",
+     "displayName": "Grok Code Fast 1",
+     "status": "retired",
+     "contextWindow": null,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": false,
+     "redirectsTo": "grok-build-0.1",
+     "notes": "Coding-oriented; not relevant to trading analysis. Do not route here."
+    }
+   ],
+   "offlineStatus": "Unavailable — hosted API only",
+   "offline": {
+    "available": false,
+    "enabled": false,
+    "offlineMode": false,
+    "transport": "hosted_api",
+    "reason": "Unavailable — hosted API only"
+   }
+  },
+  {
+   "id": "gemma",
+   "displayName": "Gemma 4",
+   "configured": false,
+   "missingConfiguration": [
+    "GOOGLE_AI_API_KEY"
+   ],
+   "isBlueprintProvider": true,
+   "supportsTools": true,
+   "supportsLocalRuntime": true,
+   "sourceTag": "hosted_api",
+   "defaultModelId": "gemma-4-4b-it",
+   "fallbackModelId": null,
+   "modelSelectionSource": "registry",
+   "enabled": true,
+   "priority": 0,
+   "models": [
+    {
+     "id": "f8c7b149-47f4-4020-a403-a9de3e80146b",
+     "modelId": "gemma-4-4b-it",
+     "displayName": "Gemma 4 4B (instruction-tuned)",
+     "status": "active",
+     "contextWindow": 128000,
+     "isDefault": true,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": true,
+     "routableForAnalysis": true,
+     "redirectsTo": null,
+     "notes": "Verify the exact slug against Google's current model list before relying on it."
+    },
+    {
+     "id": "7a3427de-9a9d-4c53-9e95-55ccff809dfe",
+     "modelId": "gemma-4-12b-it",
+     "displayName": "Gemma 4 12B (unified multimodal)",
+     "status": "active",
+     "contextWindow": 256000,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": true,
+     "routableForAnalysis": true,
+     "redirectsTo": null,
+     "notes": "Added 3 June 2026."
+    },
+    {
+     "id": "b21ab910-e854-4f8e-90e1-d1e2f3416669",
+     "modelId": "gemma-4-26b-a4b-it",
+     "displayName": "Gemma 4 26B A4B (MoE)",
+     "status": "active",
+     "contextWindow": 256000,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": true,
+     "routableForAnalysis": true,
+     "redirectsTo": null,
+     "notes": "Mixture-of-Experts. LiteRT-LM does not yet cover this size."
+    },
+    {
+     "id": "f3fc115c-2c2a-469c-82bd-af820e2f2e50",
+     "modelId": "gemma-4-31b-it",
+     "displayName": "Gemma 4 31B (dense)",
+     "status": "active",
+     "contextWindow": 256000,
+     "isDefault": false,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": true,
+     "routableForAnalysis": true,
+     "redirectsTo": null,
+     "notes": "Largest dense variant; vLLM is the practical local server path."
+    }
+   ],
+   "offlineStatus": "Supported",
+   "offline": {
+    "available": true,
+    "enabled": false,
+    "offlineMode": false,
+    "transport": "hosted_api",
+    "reason": null
+   }
+  },
+  {
+   "id": "mock",
+   "displayName": "Mock Reasoner (offline)",
+   "configured": true,
+   "missingConfiguration": [],
+   "isBlueprintProvider": false,
+   "supportsTools": false,
+   "supportsLocalRuntime": true,
+   "sourceTag": "mock",
+   "defaultModelId": "mock-v1",
+   "fallbackModelId": null,
+   "modelSelectionSource": "registry",
+   "enabled": true,
+   "priority": 0,
+   "models": [
+    {
+     "id": "0ca88bde-bee5-4929-87fb-09337cda2e9d",
+     "modelId": "mock-v1",
+     "displayName": "Mock Reasoner (offline)",
+     "status": "active",
+     "contextWindow": null,
+     "isDefault": true,
+     "isFallback": false,
+     "onlineCapable": true,
+     "offlineCapable": false,
+     "routableForAnalysis": true,
+     "redirectsTo": null,
+     "notes": ""
+    }
+   ],
+   "offlineStatus": "Supported",
+   "offline": {
+    "available": true,
+    "enabled": false,
+    "offlineMode": false,
+    "transport": "mock",
+    "reason": null
+   }
+  }
+ ],
+ "breaker": {
+  "source": "environment",
+  "defaults": {
+   "failureThreshold": 5,
+   "windowSeconds": 60.0,
+   "cooldownSeconds": 60.0
+  },
+  "providers": {},
+  "breakers": [
+   {
+    "providerId": "mock",
+    "state": "closed",
+    "recentFailures": 0,
+    "failureThreshold": 5,
+    "windowSeconds": 60.0,
+    "cooldownSeconds": 60.0,
+    "retryAfterSeconds": null,
+    "lastError": null,
+    "totalFailures": 0,
+    "totalSuccesses": 0,
+    "totalShortCircuits": 0
+   },
+   {
+    "providerId": "custom",
+    "state": "closed",
+    "recentFailures": 0,
+    "failureThreshold": 5,
+    "windowSeconds": 60.0,
+    "cooldownSeconds": 60.0,
+    "retryAfterSeconds": null,
+    "lastError": null,
+    "totalFailures": 0,
+    "totalSuccesses": 0,
+    "totalShortCircuits": 0
+   },
+   {
+    "providerId": "grok",
+    "state": "closed",
+    "recentFailures": 0,
+    "failureThreshold": 5,
+    "windowSeconds": 60.0,
+    "cooldownSeconds": 60.0,
+    "retryAfterSeconds": null,
+    "lastError": null,
+    "totalFailures": 0,
+    "totalSuccesses": 0,
+    "totalShortCircuits": 0
+   },
+   {
+    "providerId": "gemma",
+    "state": "closed",
+    "recentFailures": 0,
+    "failureThreshold": 5,
+    "windowSeconds": 60.0,
+    "cooldownSeconds": 60.0,
+    "retryAfterSeconds": null,
+    "lastError": null,
+    "totalFailures": 0,
+    "totalSuccesses": 0,
+    "totalShortCircuits": 0
+   }
+  ]
+ },
+ "models": [
+  {
+   "id": "7a3427de-9a9d-4c53-9e95-55ccff809dfe",
+   "providerId": "gemma",
+   "modelId": "gemma-4-12b-it",
+   "displayName": "Gemma 4 12B (unified multimodal)",
+   "status": "active",
+   "contextWindow": 256000,
+   "inputModalities": [
+    "text",
+    "image",
+    "audio"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": true,
+   "config": {
+    "notes": "Added 3 June 2026.",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:05.670574+00:00"
+  },
+  {
+   "id": "b21ab910-e854-4f8e-90e1-d1e2f3416669",
+   "providerId": "gemma",
+   "modelId": "gemma-4-26b-a4b-it",
+   "displayName": "Gemma 4 26B A4B (MoE)",
+   "status": "active",
+   "contextWindow": 256000,
+   "inputModalities": [
+    "text",
+    "image"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": true,
+   "config": {
+    "notes": "Mixture-of-Experts. LiteRT-LM does not yet cover this size.",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:24.755637+00:00"
+  },
+  {
+   "id": "f3fc115c-2c2a-469c-82bd-af820e2f2e50",
+   "providerId": "gemma",
+   "modelId": "gemma-4-31b-it",
+   "displayName": "Gemma 4 31B (dense)",
+   "status": "active",
+   "contextWindow": 256000,
+   "inputModalities": [
+    "text",
+    "image"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": true,
+   "config": {
+    "notes": "Largest dense variant; vLLM is the practical local server path.",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:05.670574+00:00"
+  },
+  {
+   "id": "f8c7b149-47f4-4020-a403-a9de3e80146b",
+   "providerId": "gemma",
+   "modelId": "gemma-4-4b-it",
+   "displayName": "Gemma 4 4B (instruction-tuned)",
+   "status": "active",
+   "contextWindow": 128000,
+   "inputModalities": [
+    "text",
+    "image",
+    "audio"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": true,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": true,
+   "config": {
+    "notes": "Verify the exact slug against Google's current model list before relying on it.",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:05.670574+00:00"
+  },
+  {
+   "id": "6391383d-da9a-42fd-b686-52944029e385",
+   "providerId": "grok",
+   "modelId": "grok-3",
+   "displayName": "Grok 3 (retired)",
+   "status": "retired",
+   "contextWindow": null,
+   "inputModalities": [],
+   "outputModalities": [],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {
+    "notes": "Retired 15 May 2026.",
+    "redirectsTo": "grok-4.3",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:23.670964+00:00",
+   "updatedAt": "2026-12-05T19:25:23.670964+00:00"
+  },
+  {
+   "id": "bb85212a-10bb-4c9a-910b-cf6a49dec1dc",
+   "providerId": "grok",
+   "modelId": "grok-4-0709",
+   "displayName": "Grok 4 (0709, retired)",
+   "status": "retired",
+   "contextWindow": null,
+   "inputModalities": [
+    "text"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {
+    "notes": "Retired 15 May 2026.",
+    "redirectsTo": "grok-4.3",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:05.670574+00:00"
+  },
+  {
+   "id": "12617c8d-6413-4ead-8a38-20f40c6e7f3b",
+   "providerId": "grok",
+   "modelId": "grok-4-1-fast",
+   "displayName": "Grok 4.1 Fast (retired)",
+   "status": "retired",
+   "contextWindow": null,
+   "inputModalities": [
+    "text"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {
+    "notes": "Retired 15 May 2026.",
+    "redirectsTo": "grok-4.3",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:05.670574+00:00"
+  },
+  {
+   "id": "6fc8ad31-59dc-422c-be94-43c9cab8bf0c",
+   "providerId": "grok",
+   "modelId": "grok-4-6",
+   "displayName": "Grok 4.6 (URL form)",
+   "status": "deprecated",
+   "contextWindow": null,
+   "inputModalities": [
+    "text"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {
+    "notes": "URL-only spelling; must not be sent as the API model value.",
+    "redirectsTo": "grok-4.6",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:05.670574+00:00"
+  },
+  {
+   "id": "74b0b7de-9dcd-4a58-96d6-15fecaab7bf8",
+   "providerId": "grok",
+   "modelId": "grok-4-fast",
+   "displayName": "Grok 4 Fast (retired)",
+   "status": "retired",
+   "contextWindow": null,
+   "inputModalities": [
+    "text"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {
+    "notes": "Retired 15 May 2026.",
+    "redirectsTo": "grok-4.3",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:05.670574+00:00"
+  },
+  {
+   "id": "07489a70-ce14-49b0-8b75-58c59afa67e9",
+   "providerId": "grok",
+   "modelId": "grok-4.3",
+   "displayName": "Grok 4.3",
+   "status": "active",
+   "contextWindow": null,
+   "inputModalities": [
+    "text"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": true,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {
+    "notes": "Redirect target for the 15 May 2026 slug retirements; billed at 4.3 pricing.",
+    "routableForAnalysis": true
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:24.677485+00:00"
+  },
+  {
+   "id": "c9f792e7-7793-4f52-8485-c9aa3c1b9643",
+   "providerId": "grok",
+   "modelId": "grok-4.6",
+   "displayName": "Grok 4.6",
+   "status": "active",
+   "contextWindow": null,
+   "inputModalities": [],
+   "outputModalities": [],
+   "isDefault": true,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {},
+   "createdAt": "2026-12-05T19:24:48.516497+00:00",
+   "updatedAt": "2026-12-05T19:25:24.677485+00:00"
+  },
+  {
+   "id": "173043e8-c150-48ff-897b-c34fb3d215cc",
+   "providerId": "grok",
+   "modelId": "grok-build-0.1",
+   "displayName": "Grok Build 0.1",
+   "status": "active",
+   "contextWindow": null,
+   "inputModalities": [
+    "text"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {
+    "notes": "Coding-oriented successor to grok-code-fast-1. Not for trading analysis.",
+    "routableForAnalysis": false
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:05.670574+00:00"
+  },
+  {
+   "id": "fd45a2c0-dd1c-411a-9b8c-e4bc0ecdb284",
+   "providerId": "grok",
+   "modelId": "grok-code-fast-1",
+   "displayName": "Grok Code Fast 1",
+   "status": "retired",
+   "contextWindow": null,
+   "inputModalities": [
+    "text"
+   ],
+   "outputModalities": [
+    "text"
+   ],
+   "isDefault": false,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {
+    "notes": "Coding-oriented; not relevant to trading analysis. Do not route here.",
+    "redirectsTo": "grok-build-0.1",
+    "routableForAnalysis": false
+   },
+   "createdAt": "2026-12-05T19:25:05.670574+00:00",
+   "updatedAt": "2026-12-05T19:25:05.670574+00:00"
+  },
+  {
+   "id": "0ca88bde-bee5-4929-87fb-09337cda2e9d",
+   "providerId": "mock",
+   "modelId": "mock-v1",
+   "displayName": "Mock Reasoner (offline)",
+   "status": "active",
+   "contextWindow": null,
+   "inputModalities": [],
+   "outputModalities": [],
+   "isDefault": true,
+   "isFallback": false,
+   "onlineCapable": true,
+   "offlineCapable": false,
+   "config": {},
+   "createdAt": "2026-12-05T19:24:48.506091+00:00",
+   "updatedAt": "2026-12-05T19:24:48.506091+00:00"
+  }
+ ],
+ "local-runtimes": {
+  "runtimes": [
+   {
+    "id": "llama.cpp",
+    "displayName": "llama.cpp (llama-server)",
+    "tier": "recommended",
+    "classification": "Officially documented by Google",
+    "selectable": true,
+    "defaultPort": 8080,
+    "modelFormat": "GGUF",
+    "recommendedFor": "Server/CPU deployments and general portability — the recommended v1 default.",
+    "notes": "Dedicated integration guide on ai.google.dev; strongest CPU story; works across server and desktop.",
+    "platforms": [],
+    "maxModelParametersB": null
+   },
+   {
+    "id": "mlx",
+    "displayName": "MLX (mlx_lm.server)",
+    "tier": "recommended",
+    "classification": "Officially documented by Google",
+    "selectable": true,
+    "defaultPort": 8080,
+    "modelFormat": "MLX",
+    "recommendedFor": "Mac / workstation deployments on Apple Silicon.",
+    "notes": "Dedicated integration guide on ai.google.dev. Apple Silicon only.",
+    "platforms": [
+     "apple_silicon"
+    ],
+    "maxModelParametersB": null
+   },
+   {
+    "id": "litert-lm",
+    "displayName": "LiteRT-LM (litert-lm serve)",
+    "tier": "supported",
+    "classification": "Officially documented by Google (Google's own runtime)",
+    "selectable": true,
+    "defaultPort": null,
+    "modelFormat": "LiteRT-LM",
+    "recommendedFor": "Edge / mobile / on-device; a future desktop-app deployment target.",
+    "notes": "Supports E2B and E4B only as of the blueprint's research date — it cannot be the sole local path if 26B A4B or 31B are required offline. `litert-lm serve` is a drop-in OpenAI-compatible local server; its default port was not verified, so it must be set explicitly.",
+    "platforms": [],
+    "maxModelParametersB": 4.0
+   },
+   {
+    "id": "vllm",
+    "displayName": "vLLM (vllm serve)",
+    "tier": "recommended",
+    "classification": "Official day-one launch partner (third-party project)",
+    "selectable": true,
+    "defaultPort": 8000,
+    "modelFormat": "safetensors (Hugging Face)",
+    "recommendedFor": "Self-hosted server-side inference at the larger sizes, when a GPU server is already planned.",
+    "notes": "Server/GPU-focused; NVIDIA, AMD and Google Cloud TPU backends.",
+    "platforms": [],
+    "maxModelParametersB": null
+   },
+   {
+    "id": "ollama",
+    "displayName": "Ollama",
+    "tier": "supported",
+    "classification": "Official day-one launch partner (third-party project)",
+    "selectable": true,
+    "defaultPort": 11434,
+    "modelFormat": "GGUF (managed by Ollama)",
+    "recommendedFor": "Desktop / workstation development: the simplest path to a local OpenAI-compatible server.",
+    "notes": "Pull the model first (`ollama pull <name>`); the runtime's own tag is the model identifier.",
+    "platforms": [],
+    "maxModelParametersB": null
+   },
+   {
+    "id": "sglang",
+    "displayName": "SGLang",
+    "tier": "alternate",
+    "classification": "Official day-one launch partner (third-party project)",
+    "selectable": true,
+    "defaultPort": 30000,
+    "modelFormat": "safetensors (Hugging Face)",
+    "recommendedFor": "Viable alternate; not the default recommendation for v1.",
+    "notes": "Listed for completeness.",
+    "platforms": [],
+    "maxModelParametersB": null
+   },
+   {
+    "id": "nvidia-nim",
+    "displayName": "NVIDIA NIM / NeMo",
+    "tier": "alternate",
+    "classification": "Official day-one launch partner (third-party project)",
+    "selectable": true,
+    "defaultPort": null,
+    "modelFormat": "container",
+    "recommendedFor": "Viable alternate on NVIDIA infrastructure; not the default recommendation for v1.",
+    "notes": "Listed for completeness; the port is per deployment.",
+    "platforms": [],
+    "maxModelParametersB": null
+   },
+   {
+    "id": "lm-studio",
+    "displayName": "LM Studio",
+    "tier": "alternate",
+    "classification": "Official day-one launch partner (third-party project)",
+    "selectable": true,
+    "defaultPort": 1234,
+    "modelFormat": "GGUF / MLX",
+    "recommendedFor": "Viable alternate for a desktop GUI workflow; not the default recommendation for v1.",
+    "notes": "Listed for completeness.",
+    "platforms": [],
+    "maxModelParametersB": null
+   },
+   {
+    "id": "docker",
+    "displayName": "Docker (Model Runner)",
+    "tier": "alternate",
+    "classification": "Official day-one launch partner (third-party project)",
+    "selectable": true,
+    "defaultPort": null,
+    "modelFormat": "container",
+    "recommendedFor": "Viable alternate for containerised setups; not the default recommendation for v1.",
+    "notes": "Listed for completeness; the port is per deployment.",
+    "platforms": [],
+    "maxModelParametersB": null
+   },
+   {
+    "id": "transformers",
+    "displayName": "Hugging Face Transformers",
+    "tier": "reference",
+    "classification": "Official day-one launch partner (third-party project)",
+    "selectable": false,
+    "defaultPort": null,
+    "modelFormat": "safetensors",
+    "recommendedFor": "Fine-tuning and evaluation work rather than production serving.",
+    "notes": "Reference implementation, the most flexible, not the fastest. A library, not an OpenAI-compatible server, so it cannot be selected as this transport's runtime.",
+    "platforms": [],
+    "maxModelParametersB": null
+   },
+   {
+    "id": "unsloth",
+    "displayName": "Unsloth",
+    "tier": "community",
+    "classification": "Community / third-party",
+    "selectable": false,
+    "defaultPort": null,
+    "modelFormat": "safetensors / GGUF",
+    "recommendedFor": "Fine-tuning.",
+    "notes": "Primarily a fine-tuning toolkit; it ships an inference path but that is not its primary purpose, so it cannot be selected as this transport's runtime.",
+    "platforms": [],
+    "maxModelParametersB": null
+   }
+  ],
+  "recommended": {
+   "serverCpu": "llama.cpp",
+   "appleSilicon": "mlx",
+   "gpuServer": "vllm",
+   "desktopDevelopment": "ollama",
+   "edge": "litert-lm"
+  },
+  "capableProviders": [
+   "gemma",
+   "custom"
+  ],
+  "serverPlatform": {
+   "appleSilicon": false
+  },
+  "offlineUnavailableReason": "Unavailable — hosted API only"
+ },
+ "runtime-gemma-empty": {
+  "providerId": "gemma",
+  "supported": true,
+  "offline": {
+   "available": true,
+   "reason": null
+  },
+  "config": null,
+  "effective": {
+   "transport": "hosted_api",
+   "transportSource": "default",
+   "baseUrl": "http://localhost:11434/v1",
+   "baseUrlSource": "default",
+   "modelName": "gemma-4-4b-it",
+   "localInferenceEnabled": false,
+   "offlineMode": false,
+   "hostedCallsPermitted": true,
+   "fallbackModelName": null
+  },
+  "runtime": null,
+  "resources": {
+   "parametersB": 4.0,
+   "parametersSource": "parsed from the model name",
+   "bitsPerWeight": 16,
+   "weightsGb": 8.0,
+   "recommendedMemoryGb": 9.6,
+   "memoryKind": "gpu_vram_or_system_ram",
+   "notes": [
+    "No quantization declared; assuming 16-bit weights.",
+    "Estimate: parameters × bits-per-weight ÷ 8, +20% headroom. Excludes the KV cache, which grows with the context length."
+   ]
+  },
+  "launchHint": null,
+  "availability": {
+   "status": "runtime_unreachable",
+   "detail": "ConnectError: All connection attempts failed",
+   "modelPathExists": null
+  },
+  "probe": {
+   "status": "unreachable",
+   "latencyMs": 52.18,
+   "detail": "ConnectError: All connection attempts failed",
+   "httpStatus": null,
+   "authRequired": false,
+   "modelsListed": null
+  },
+  "warnings": [],
+  "errors": [],
+  "notes": [
+   "The runtime is configured when it is launched; this API reads it. Quantization, GPU/CPU and context are declarations that drive the resource estimate and the reference launch command, which is never executed."
+  ]
+ },
+ "runtime-grok": {
+  "providerId": "grok",
+  "supported": false,
+  "offline": {
+   "available": false,
+   "reason": "Unavailable — hosted API only"
+  }
+ },
+ "settings-grok": {
+  "providerId": "grok",
+  "enabled": true,
+  "priority": 0,
+  "apiKey": {
+   "stored": false,
+   "source": "none",
+   "error": null
+  },
+  "baseUrl": {
+   "override": null,
+   "effective": "https://api.x.ai/v1",
+   "source": "default"
+  },
+  "timeoutMs": {
+   "override": null,
+   "effective": 30000
+  },
+  "retryCount": {
+   "override": null,
+   "effective": 2
+  },
+  "region": null,
+  "secretStoreConfigured": true,
+  "updatedAt": null,
+  "updatedBy": null
+ },
+ "runtime-gemma-saved": {
+  "providerId": "gemma",
+  "supported": true,
+  "offline": {
+   "available": true,
+   "reason": null
+  },
+  "config": {
+   "enabled": true,
+   "offlineMode": false,
+   "runtime": "ollama",
+   "host": "localhost",
+   "port": 11434,
+   "useTls": false,
+   "basePath": "/v1",
+   "modelName": "gemma4:4b",
+   "quantization": "q4_k_m",
+   "computeMode": "gpu",
+   "contextLength": 8192,
+   "parametersB": 4.0
+  },
+  "effective": {
+   "transport": "local_model",
+   "transportSource": "admin_enabled",
+   "baseUrl": "http://localhost:11434/v1",
+   "baseUrlSource": "admin_runtime",
+   "modelName": "gemma4:4b",
+   "localInferenceEnabled": true,
+   "offlineMode": false,
+   "hostedCallsPermitted": true,
+   "fallbackModelName": null
+  },
+  "runtime": {
+   "id": "ollama",
+   "displayName": "Ollama",
+   "tier": "supported",
+   "classification": "Official day-one launch partner (third-party project)",
+   "selectable": true,
+   "defaultPort": 11434,
+   "modelFormat": "GGUF (managed by Ollama)",
+   "recommendedFor": "Desktop / workstation development: the simplest path to a local OpenAI-compatible server.",
+   "notes": "Pull the model first (`ollama pull <name>`); the runtime's own tag is the model identifier.",
+   "platforms": [],
+   "maxModelParametersB": null
+  },
+  "resources": {
+   "parametersB": 4.0,
+   "parametersSource": "declared",
+   "bitsPerWeight": 4.85,
+   "weightsGb": 2.4,
+   "recommendedMemoryGb": 2.9,
+   "memoryKind": "gpu_vram",
+   "notes": [
+    "Estimate: parameters × bits-per-weight ÷ 8, +20% headroom. Excludes the KV cache, which grows with the context length."
+   ]
+  },
+  "launchHint": "ollama serve    # then: ollama pull gemma4:4b",
+  "availability": {
+   "status": "not_checked",
+   "detail": "Pass probe=true to check the runtime.",
+   "modelPathExists": null
+  },
+  "probe": null,
+  "warnings": [],
+  "errors": [],
+  "notes": [
+   "The runtime is configured when it is launched; this API reads it. Quantization, GPU/CPU and context are declarations that drive the resource estimate and the reference launch command, which is never executed."
+  ]
+ },
+ "runtime-gemma-probed": {
+  "providerId": "gemma",
+  "supported": true,
+  "offline": {
+   "available": true,
+   "reason": null
+  },
+  "config": {
+   "enabled": true,
+   "offlineMode": false,
+   "runtime": "ollama",
+   "host": "localhost",
+   "port": 11434,
+   "useTls": false,
+   "basePath": "/v1",
+   "modelName": "gemma4:4b",
+   "quantization": "q4_k_m",
+   "computeMode": "gpu",
+   "contextLength": 8192,
+   "parametersB": 4.0
+  },
+  "effective": {
+   "transport": "local_model",
+   "transportSource": "admin_enabled",
+   "baseUrl": "http://localhost:11434/v1",
+   "baseUrlSource": "admin_runtime",
+   "modelName": "gemma4:4b",
+   "localInferenceEnabled": true,
+   "offlineMode": false,
+   "hostedCallsPermitted": true,
+   "fallbackModelName": null
+  },
+  "runtime": {
+   "id": "ollama",
+   "displayName": "Ollama",
+   "tier": "supported",
+   "classification": "Official day-one launch partner (third-party project)",
+   "selectable": true,
+   "defaultPort": 11434,
+   "modelFormat": "GGUF (managed by Ollama)",
+   "recommendedFor": "Desktop / workstation development: the simplest path to a local OpenAI-compatible server.",
+   "notes": "Pull the model first (`ollama pull <name>`); the runtime's own tag is the model identifier.",
+   "platforms": [],
+   "maxModelParametersB": null
+  },
+  "resources": {
+   "parametersB": 4.0,
+   "parametersSource": "declared",
+   "bitsPerWeight": 4.85,
+   "weightsGb": 2.4,
+   "recommendedMemoryGb": 2.9,
+   "memoryKind": "gpu_vram",
+   "notes": [
+    "Estimate: parameters × bits-per-weight ÷ 8, +20% headroom. Excludes the KV cache, which grows with the context length."
+   ]
+  },
+  "launchHint": "ollama serve    # then: ollama pull gemma4:4b",
+  "availability": {
+   "status": "runtime_unreachable",
+   "detail": "ConnectError: All connection attempts failed",
+   "modelPathExists": null
+  },
+  "probe": {
+   "status": "unreachable",
+   "latencyMs": 19.84,
+   "detail": "ConnectError: All connection attempts failed",
+   "httpStatus": null,
+   "authRequired": false,
+   "modelsListed": null
+  },
+  "warnings": [],
+  "errors": [],
+  "notes": [
+   "The runtime is configured when it is launched; this API reads it. Quantization, GPU/CPU and context are declarations that drive the resource estimate and the reference launch command, which is never executed."
+  ]
+ },
+ "settings-grok-saved": {
+  "providerId": "grok",
+  "enabled": true,
+  "priority": 0,
+  "apiKey": {
+   "stored": true,
+   "source": "admin_override",
+   "error": null
+  },
+  "baseUrl": {
+   "override": null,
+   "effective": "https://api.x.ai/v1",
+   "source": "default"
+  },
+  "timeoutMs": {
+   "override": 15000,
+   "effective": 15000
+  },
+  "retryCount": {
+   "override": null,
+   "effective": 2
+  },
+  "region": null,
+  "secretStoreConfigured": true,
+  "updatedAt": "2026-12-06T08:27:12.476099+00:00",
+  "updatedBy": "951ebbca-196c-4818-a1a3-a0261c543dfe"
+ },
+ "settings-grok-cleared": {
+  "providerId": "grok",
+  "enabled": true,
+  "priority": 0,
+  "apiKey": {
+   "stored": false,
+   "source": "none",
+   "error": null
+  },
+  "baseUrl": {
+   "override": null,
+   "effective": "https://api.x.ai/v1",
+   "source": "default"
+  },
+  "timeoutMs": {
+   "override": null,
+   "effective": 30000
+  },
+  "retryCount": {
+   "override": null,
+   "effective": 2
+  },
+  "region": null,
+  "secretStoreConfigured": true,
+  "updatedAt": "2026-12-06T08:27:12.485566+00:00",
+  "updatedBy": "951ebbca-196c-4818-a1a3-a0261c543dfe"
+ },
+ "test-mock": {
+  "ok": true,
+  "latencyMs": 0.0,
+  "modelChecked": "mock-v1",
+  "latency_ms": 0.0,
+  "model_checked": "mock-v1",
+  "detail": "Offline reasoner; always available",
+  "transport": "local_model",
+  "transports": []
+ },
+ "test-grok": {
+  "ok": false,
+  "latencyMs": null,
+  "modelChecked": "grok-4.6",
+  "latency_ms": null,
+  "model_checked": "grok-4.6",
+  "detail": "XAI_API_KEY is not set",
+  "transport": "none",
+  "transports": []
+ },
+ "health-gemma": {
+  "ok": false,
+  "latencyMs": 26.25,
+  "modelChecked": "gemma4:4b",
+  "latency_ms": 26.25,
+  "model_checked": "gemma4:4b",
+  "detail": "Local Gemma runtime at http://localhost:11434/v1 is not reachable: ConnectError: All connection attempts failed",
+  "transport": "local_model",
+  "transports": [
+   {
+    "transport": "hosted_api",
+    "ok": false,
+    "latencyMs": null,
+    "modelChecked": "gemma-4-4b-it",
+    "detail": "Not probed: GOOGLE_AI_API_KEY is not set (the hosted transport is not configured)",
+    "probed": false
+   },
+   {
+    "transport": "local_model",
+    "ok": false,
+    "latencyMs": 26.25,
+    "modelChecked": "gemma4:4b",
+    "detail": "Local Gemma runtime at http://localhost:11434/v1 is not reachable: ConnectError: All connection attempts failed",
+    "probed": true
+   }
+  ]
+ },
+ "route-grok": {
+  "mode": "grok",
+  "decisions": [
+   {
+    "requestedProviderId": "grok",
+    "resolvedProviderId": "mock",
+    "modelId": "mock-v1",
+    "sourceTag": "mock",
+    "available": true,
+    "reason": "'grok' is not configured. Missing: XAI_API_KEY",
+    "circuitState": "closed",
+    "fellBack": true,
+    "missingConfiguration": [
+     "XAI_API_KEY"
+    ],
+    "modelRedirectNote": null
+   }
+  ]
+ },
+ "analyze-mock": {
+  "status": "SETUP_FOUND",
+  "direction": "SHORT",
+  "entry": 397.67,
+  "stopLoss": 403.42,
+  "targets": [
+   382.96,
+   380.43,
+   374.68
+  ],
+  "confidence": 55.0,
+  "riskReward": 2.56,
+  "reasoningSummary": "20-SMA is below 50-SMA (downtrend) and RSI(14) at 60.8 is not oversold, so downside momentum has room to continue. Regime: trending_up.",
+  "supportingEvidence": [
+   "sma20 < sma50",
+   "rsi14 = 60.8 (not oversold)",
+   "technical_indicator tool confirmed 11 persisted indicator value(s) for RELIANCE",
+   "adx = 34.9 (directional trend present)"
+  ],
+  "source": "mock",
+  "provider": "mock",
+  "model": "mock-v1",
+  "indicatorsUsed": {
+   "sma20": 388.7440000000001,
+   "sma50": 394.63219999999995,
+   "rsi14": 60.836372677126306,
+   "atr14": 3.831807876049354,
+   "lastClose": 397.67,
+   "trend": "down",
+   "ema20": 391.6593357026406,
+   "ema50": 397.0328365402691,
+   "macd": 0.409137848869193,
+   "macdSignal": -1.4864552651587393,
+   "macdHistogram": 1.8955931140279323,
+   "stochasticK": 80.32315314487306,
+   "stochasticD": 81.92481080026077,
+   "adx": 34.872997942190345,
+   "plusDi": 31.768787844747724,
+   "minusDi": 15.121326811454166,
+   "bollingerUpper": 398.7624397986912,
+   "bollingerMiddle": 388.744,
+   "bollingerLower": 378.72556020130884,
+   "bollingerPercentB": 0.9454785465280772,
+   "vwap": 388.5773875867908
+  },
+  "generatedAt": "2026-12-06T08:27:12.843304Z",
+  "persisted": true,
+  "dataTimestamp": "2026-12-05T08:27:12.555709Z",
+  "isStale": false,
+  "timeframe": "1d",
+  "contradictingEvidence": [
+   "support below at 382.96"
+  ],
+  "regime": {
+   "regime": "trending_up",
+   "adx": 34.872997942190345,
+   "atrPercentile": 0.34782608695652173,
+   "relevantSignalFamilies": [
+    "trend",
+    "momentum",
+    "structure"
+   ],
+   "rationale": "ADX 34.9 is above 25 with +DI leading — a directional trend. Trend-following and momentum signals apply; range signals do not."
+  },
+  "structure": {
+   "structureBias": "sideways",
+   "nearestSupport": 382.96,
+   "nearestResistance": 399.26,
+   "support": [
+    {
+     "price": 398.185,
+     "kind": "support",
+     "touches": 2,
+     "strength": 2.024
+    },
+    {
+     "price": 380.18,
+     "kind": "support",
+     "touches": 1,
+     "strength": 1.049
+    },
+    {
+     "price": 382.96,
+     "kind": "support",
+     "touches": 1,
+     "strength": 1.04
+    }
+   ],
+   "resistance": [
+    {
+     "price": 405.65,
+     "kind": "resistance",
+     "touches": 2,
+     "strength": 2.027
+    },
+    {
+     "price": 399.26,
+     "kind": "resistance",
+     "touches": 1,
+     "strength": 1.056
+    },
+    {
+     "price": 390.38,
+     "kind": "resistance",
+     "touches": 1,
+     "strength": 1.045
+    }
+   ],
+   "breakout": null
+  },
+  "risk": {
+   "riskPerUnit": 5.75,
+   "rewardPerUnit": 14.71,
+   "riskReward": 2.56,
+   "minRiskReward": 1.5,
+   "maxRiskPerTradePct": 1.0,
+   "passesMinRiskReward": true,
+   "passesMaxRisk": true,
+   "targetBasis": "nearest structural level",
+   "position": {
+    "quantity": 1739,
+    "notional": 691548.13,
+    "riskAmount": 9995.27,
+    "riskPctOfEquity": 0.9995,
+    "method": "atr_based",
+    "rejectedReason": null
+   },
+   "rejectedReason": null
+  },
+  "knowledgeSources": [],
+  "transport": "mock",
+  "requestedProvider": null,
+  "validationWarnings": []
+ },
+ "analyze-grok-fallback": {
+  "status": "SETUP_FOUND",
+  "direction": "SHORT",
+  "entry": 397.67,
+  "stopLoss": 403.42,
+  "targets": [
+   382.96,
+   380.43,
+   374.68
+  ],
+  "confidence": 55.0,
+  "riskReward": 2.56,
+  "reasoningSummary": "20-SMA is below 50-SMA (downtrend) and RSI(14) at 60.8 is not oversold, so downside momentum has room to continue. Regime: trending_up.",
+  "supportingEvidence": [
+   "sma20 < sma50",
+   "rsi14 = 60.8 (not oversold)",
+   "technical_indicator tool confirmed 11 persisted indicator value(s) for RELIANCE",
+   "adx = 34.9 (directional trend present)"
+  ],
+  "source": "mock",
+  "provider": "mock",
+  "model": "mock-v1",
+  "indicatorsUsed": {
+   "sma20": 388.7440000000001,
+   "sma50": 394.63219999999995,
+   "rsi14": 60.836372677126306,
+   "atr14": 3.831807876049354,
+   "lastClose": 397.67,
+   "trend": "down",
+   "ema20": 391.6593357026406,
+   "ema50": 397.0328365402691,
+   "macd": 0.409137848869193,
+   "macdSignal": -1.4864552651587393,
+   "macdHistogram": 1.8955931140279323,
+   "stochasticK": 80.32315314487306,
+   "stochasticD": 81.92481080026077,
+   "adx": 34.872997942190345,
+   "plusDi": 31.768787844747724,
+   "minusDi": 15.121326811454166,
+   "bollingerUpper": 398.7624397986912,
+   "bollingerMiddle": 388.744,
+   "bollingerLower": 378.72556020130884,
+   "bollingerPercentB": 0.9454785465280772,
+   "vwap": 388.5773875867908
+  },
+  "generatedAt": "2026-12-06T08:27:12.868343Z",
+  "persisted": true,
+  "dataTimestamp": "2026-12-05T08:27:12.555709Z",
+  "isStale": false,
+  "timeframe": "1d",
+  "contradictingEvidence": [
+   "support below at 382.96"
+  ],
+  "regime": {
+   "regime": "trending_up",
+   "adx": 34.872997942190345,
+   "atrPercentile": 0.34782608695652173,
+   "relevantSignalFamilies": [
+    "trend",
+    "momentum",
+    "structure"
+   ],
+   "rationale": "ADX 34.9 is above 25 with +DI leading — a directional trend. Trend-following and momentum signals apply; range signals do not."
+  },
+  "structure": {
+   "structureBias": "sideways",
+   "nearestSupport": 382.96,
+   "nearestResistance": 399.26,
+   "support": [
+    {
+     "price": 398.185,
+     "kind": "support",
+     "touches": 2,
+     "strength": 2.024
+    },
+    {
+     "price": 380.18,
+     "kind": "support",
+     "touches": 1,
+     "strength": 1.049
+    },
+    {
+     "price": 382.96,
+     "kind": "support",
+     "touches": 1,
+     "strength": 1.04
+    }
+   ],
+   "resistance": [
+    {
+     "price": 405.65,
+     "kind": "resistance",
+     "touches": 2,
+     "strength": 2.027
+    },
+    {
+     "price": 399.26,
+     "kind": "resistance",
+     "touches": 1,
+     "strength": 1.056
+    },
+    {
+     "price": 390.38,
+     "kind": "resistance",
+     "touches": 1,
+     "strength": 1.045
+    }
+   ],
+   "breakout": null
+  },
+  "risk": {
+   "riskPerUnit": 5.75,
+   "rewardPerUnit": 14.71,
+   "riskReward": 2.56,
+   "minRiskReward": 1.5,
+   "maxRiskPerTradePct": 1.0,
+   "passesMinRiskReward": true,
+   "passesMaxRisk": true,
+   "targetBasis": "nearest structural level",
+   "position": {
+    "quantity": 1739,
+    "notional": 691548.13,
+    "riskAmount": 9995.27,
+    "riskPctOfEquity": 0.9995,
+    "method": "atr_based",
+    "rejectedReason": null
+   },
+   "rejectedReason": null
+  },
+  "knowledgeSources": [],
+  "transport": "mock",
+  "requestedProvider": "grok",
+  "validationWarnings": [
+   "Requested provider 'grok' was not used: 'grok' is not configured. Missing: XAI_API_KEY. This analysis was produced by 'mock' instead."
+  ]
+ },
+ "compare": {
+  "mode": "multi",
+  "symbol": "TCS",
+  "results": [
+   {
+    "outcome": "ok",
+    "providerId": "mock",
+    "analysis": {
+     "status": "SETUP_FOUND",
+     "direction": "LONG",
+     "entry": 186.1,
+     "stopLoss": 183.23,
+     "targets": [
+      191.83,
+      194.7,
+      197.56
+     ],
+     "confidence": 58.0,
+     "riskReward": 2.0,
+     "reasoningSummary": "20-SMA is above 50-SMA (uptrend) and RSI(14) at 46.5 is not overbought, so momentum has room to continue. Regime: ranging.",
+     "supportingEvidence": [
+      "sma20 > sma50",
+      "rsi14 = 46.5 (not overbought)",
+      "technical_indicator tool confirmed 11 persisted indicator value(s) for TCS"
+     ],
+     "source": "mock",
+     "provider": "mock",
+     "model": "mock-v1",
+     "indicatorsUsed": {
+      "sma20": 188.44950000000003,
+      "sma50": 186.78,
+      "rsi14": 46.49556098689597,
+      "atr14": 1.910084112923933,
+      "lastClose": 186.1,
+      "trend": "up",
+      "ema20": 186.92369866620598,
+      "ema50": 186.19126079504068,
+      "macd": -0.6126863515640082,
+      "macdSignal": 0.012482226461273005,
+      "macdHistogram": -0.6251685780252811,
+      "stochasticK": 16.522724358059758,
+      "stochasticD": 10.113705597767812,
+      "adx": 18.27267325297751,
+      "plusDi": 19.845051451568025,
+      "minusDi": 23.870388876105405,
+      "bollingerUpper": 194.03397302795887,
+      "bollingerMiddle": 188.4495,
+      "bollingerLower": 182.86502697204114,
+      "bollingerPercentB": 0.2896399545456527,
+      "vwap": 188.78447713492457
+     },
+     "generatedAt": "2026-12-06T08:27:12.913310Z",
+     "persisted": true,
+     "dataTimestamp": "2026-12-05T08:27:12.877456Z",
+     "isStale": false,
+     "timeframe": "1d",
+     "contradictingEvidence": [
+      "adx = 18.3 is below 25 - trend strength is weak",
+      "resistance overhead at 187.24"
+     ],
+     "regime": {
+      "regime": "ranging",
+      "adx": 18.27267325297751,
+      "atrPercentile": 0.34782608695652173,
+      "relevantSignalFamilies": [
+       "mean_reversion",
+       "structure",
+       "volatility"
+      ],
+      "rationale": "ADX 18.3 is at or below 20 — no directional trend. Support/resistance and mean-reversion signals apply; trend-following does not."
+     },
+     "structure": {
+      "structureBias": "sideways",
+      "nearestSupport": 184.08,
+      "nearestResistance": 187.24,
+      "support": [
+       {
+        "price": 182.9975,
+        "kind": "support",
+        "touches": 4,
+        "strength": 4.038
+       },
+       {
+        "price": 188.97,
+        "kind": "support",
+        "touches": 1,
+        "strength": 1.048
+       },
+       {
+        "price": 184.08,
+        "kind": "support",
+        "touches": 1,
+        "strength": 1.024
+       }
+      ],
+      "resistance": [
+       {
+        "price": 187.24,
+        "kind": "resistance",
+        "touches": 5,
+        "strength": 5.026
+       },
+       {
+        "price": 191.98,
+        "kind": "resistance",
+        "touches": 1,
+        "strength": 1.05
+       },
+       {
+        "price": 193.68,
+        "kind": "resistance",
+        "touches": 1,
+        "strength": 1.045
+       }
+      ],
+      "breakout": null
+     },
+     "risk": {
+      "riskPerUnit": 2.87,
+      "rewardPerUnit": 5.73,
+      "riskReward": 2.0,
+      "minRiskReward": 1.5,
+      "maxRiskPerTradePct": 1.0,
+      "passesMinRiskReward": true,
+      "passesMaxRisk": true,
+      "targetBasis": "fixed R-multiples (nearest structural level is closer than the minimum R:R allows)",
+      "position": {
+       "quantity": 3490,
+       "notional": 649489.0,
+       "riskAmount": 9999.29,
+       "riskPctOfEquity": 0.9999,
+       "method": "atr_based",
+       "rejectedReason": null
+      },
+      "rejectedReason": null
+     },
+     "knowledgeSources": [],
+     "transport": "mock",
+     "requestedProvider": null,
+     "validationWarnings": []
+    },
+    "scores": {
+     "dataCompleteness": 100.0,
+     "indicatorAgreement": 100.0,
+     "riskRewardQuality": 100.0,
+     "ruleCompliance": 100.0,
+     "explanationConsistency": 90.0,
+     "historicalValidation": "not_enough_data",
+     "predictionOutcome": "not_enough_data",
+     "confidenceCalibration": "not_enough_data"
+    },
+    "latencyMs": 27.82
+   },
+   {
+    "outcome": "unavailable",
+    "providerId": "grok",
+    "reason": "'grok' is not configured. Missing: XAI_API_KEY",
+    "reasonCode": "not_configured",
+    "retryAfterSeconds": null
+   },
+   {
+    "outcome": "unavailable",
+    "providerId": "gemma",
+    "reason": "Local runtime at http://localhost:11434/v1 is not reachable: ConnectError: All connection attempts failed",
+    "reasonCode": "runtime_unreachable",
+    "retryAfterSeconds": null
+   }
+  ],
+  "persisted": true,
+  "generatedAt": "2026-12-06T08:27:12.930534Z",
+  "comparisonId": "7dd2832f-f1d8-4071-aacd-b77859954c41",
+  "totalLatencyMs": 28.14,
+  "maxProviderLatencyMs": 27.82,
+  "sumProviderLatencyMs": 27.82
+ },
+ "availability-check": {
+  "results": [
+   {
+    "providerId": "grok",
+    "checked": false,
+    "modelsOffered": null,
+    "retired": [],
+    "skippedReason": "the provider is not configured"
+   },
+   {
+    "providerId": "gemma",
+    "checked": false,
+    "modelsOffered": null,
+    "retired": [],
+    "skippedReason": "the vendor's model list could not be read (inconclusive)"
+   }
+  ]
+ },
+ "sync-catalogue": {
+  "offered": [],
+  "force": false
+ }
+}

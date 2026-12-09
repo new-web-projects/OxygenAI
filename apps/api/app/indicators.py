@@ -92,11 +92,14 @@ def generate_synthetic_ohlcv(symbol: str, bars: int = 60) -> list[OHLCVBar]:
     FOR DEMO ONLY. Deterministic pseudo-random walk seeded from the
     symbol string — not real market data and not connected to a vendor.
 
-    Retained unchanged so existing determinism tests keep passing. The
-    real market-data path is `app/market_data/`, which routes through a
-    vendor adapter; this generator is the explicitly-labelled demo
-    adapter behind that same interface (data_mode = 'demo', per the
-    market_data schema column).
+    Retained unchanged so existing determinism tests keep passing. It is
+    the only bar source today: the planned market-data abstraction
+    (`app/market_data/`, adapters for real vendors -- phase P7 in
+    docs/implementation/PLAN.md) does not exist yet. When it lands this
+    generator becomes the explicitly-labelled demo adapter behind that
+    interface (data_mode = 'demo', per the market_data schema column).
+    Timestamps are anchored to "now", so bars persisted from it are
+    refreshed once stale -- see `db.market_data.replace_demo_bars_if_needed`.
     """
     seed = 0
     for ch in symbol:

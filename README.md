@@ -1,248 +1,132 @@
-# Oxygen AI — minimal slice
+# Oxygen AI
 
-Two services now, matching Passage 1 §3's architecture diagram instead of
-approximating it with a Next.js monolith:
+A **decision-support research platform for traders — not a trading system.** A user asks a market
+question; the platform routes it to any combination of three independent AI providers — a Custom AI,
+Grok (xAI), and Gemma 4 (hosted, or run fully offline) — and returns a structured, schema-validated
+analysis that can legitimately say **"NO VALID TRADE SETUP"**. Every number a model reasons over is
+computed by a deterministic engine, never by the model. It places no orders and connects to no broker.
+
+What to build comes from the blueprint (Revision 3: Passages 1–3 plus Passage 4's correction and
+recovery layer). **Where the build stands, phase by phase, is [`docs/implementation/PLAN.md`](docs/implementation/PLAN.md);
+every endpoint, with its auth, errors and test status, is in
+[`docs/implementation/ENDPOINT_CHECKLIST.md`](docs/implementation/ENDPOINT_CHECKLIST.md).** This README only
+orients you; when they disagree, those two files are right.
+
+## Layout
 
 ```
-apps/api/   FastAPI (Python) — the API Gateway Layer. All backend logic:
-            deterministic indicators, verification, provider orchestration,
-            comparison scoring, database access.
-(repo root) Next.js (TypeScript/React) — the Web UI. Calls apps/api/
-            directly over HTTP. No backend logic of its own.
+app/, lib/             Next.js 15 (TypeScript, Tailwind) — the web UI. It calls the API over HTTP and
+                       holds no backend logic.
+  app/page.tsx           the analysis page (single + multi-provider comparison)
+  app/admin/             the Admin Panel (/admin): providers, models, local runtimes, usage & health
+  lib/                   API client, types, and the pure form/label logic (unit-tested)
+apps/api/              FastAPI (Python 3.12) — auth, rate limiting, the deterministic engine, the provider
+                       router, RAG, the tool registry, database access. See apps/api/README.md.
+native/                Optional C++ (pybind11) performance layer. The Python implementation is always
+                       kept as the fallback, and a parity test gates every native kernel.
+infra/migrations/      Eight hand-written SQL migrations — PostgreSQL 16 + pgvector.
+docs/implementation/   PLAN.md (roadmap + per-phase delivery record) and ENDPOINT_CHECKLIST.md.
+tests/ui/              Component tests for the UI (jsdom + recorded API responses) — see "Verification".
 ```
 
-## Architecture correction applied this pass
+## Run it
 
-Passage 1 §3 specifies a distinct **API Gateway Layer — FastAPI (Python)**,
-separate from the Next.js web UI. Earlier passes built all backend logic
-as TypeScript inside Next.js API routes instead — a pragmatic
-simplification for a single-service demo, but a real deviation from the
-blueprint, and one that was flagged plainly rather than left implicit
-once it came under review.
-
-This pass migrates it: `apps/api/` is a real FastAPI service, ported
-function-for-function from the previous TypeScript implementation
-(indicators, verification, scoring, provider routing, comparison
-isolation, database access). `app/api/analyze/route.ts` is deleted — the
-browser now calls FastAPI directly (`POST /api/ai/analyze`), exactly as
-the architecture diagram shows, with CORS configured for the Next.js
-origin. The Next.js app's `lib/` now holds only what a frontend
-legitimately needs: rendering types, no backend logic, no database
-driver, no AI SDKs.
-
-## Running it
+You need Python 3.12, Node ≥ 22.6, and — for anything beyond the offline demo — PostgreSQL 16 with pgvector.
 
 ```bash
-# Terminal 1 — backend
+# 1. Database (see infra/migrations/README.md)
+createdb oxygen_ai
+for f in infra/migrations/000*.sql; do psql -v ON_ERROR_STOP=1 -f "$f" oxygen_ai; done
+
+# 2. API
 cd apps/api
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env.local   # optional — add real provider keys / DATABASE_URL
+cp .env.example .env.local     # then set at least:
+#   DATABASE_URL=postgresql://localhost/oxygen_ai
+#   JWT_SECRET=<a long random string — never commit it>
+#   SETTINGS_ENCRYPTION_KEY=<output of: .venv/bin/python -m app.cli generate-settings-key>
+#   (provider keys are optional here — an admin can store them in the Admin Panel instead)
+.venv/bin/python -m app.cli create-admin --email you@example.com      # prompts for a password (≥ 12 characters)
 .venv/bin/uvicorn app.main:app --reload --port 8000
 
-# Terminal 2 — frontend
-npm install
-npm run build && npm start   # or `npm run dev` for local development
+# 3. Web UI (repo root)
+cp .env.example .env.local     # NEXT_PUBLIC_API_BASE_URL defaults to http://localhost:8000
+npm ci
+npm run dev                    # http://localhost:3000   ·   Admin Panel: http://localhost:3000/admin
 ```
 
-Open http://localhost:3000. Note: `NEXT_PUBLIC_API_BASE_URL` is inlined
-into the frontend at **build** time, not read at runtime (standard
-Next.js behavior for `NEXT_PUBLIC_*` vars) — if you point the backend
-somewhere other than `localhost:8000`, set it before `npm run build`,
-not just before `npm start`. Verified explicitly this pass, not assumed
-— see below.
+With no provider configured the **offline mock** answers, so the whole flow works without any key; a
+request for an unconfigured provider is answered by the mock and says so (`requestedProvider` plus a
+warning), and a comparison shows that provider's slot as unavailable with the reason.
 
-## Status against the blueprint
+**Authentication is required** (`AUTH_REQUIRED=true` by default). Registration only ever creates the
+`user` role; promote an account with `python -m app.cli set-role --email you@example.com --role admin`.
+The Admin Panel always needs an admin account — even in the dev-only `AUTH_REQUIRED=false` mode, which
+relaxes only the analysis endpoints.
 
-| Blueprint area | Status |
-|---|---|
-| §3 API Gateway Layer — FastAPI (Python), separate from the web UI | **Real, as of this pass.** `apps/api/` is a working FastAPI service; the Next.js app has no backend logic left. |
-| §4 Custom AI / Grok / Gemma 4 as providers | **Real** — all three ported to Python, interface-uniform, correct fallback. Custom AI displays as "Oxygen AI" in the UI (a branding choice, not a blueprint requirement — checked both passages, neither specifies it). None live-tested (needs your keys). Custom AI's "orchestrating agent" / tool-calling half is not built. |
-| §4.5 Provider Router — circuit breaker, health checks, model registry | **Not built.** Current fallback is one check, not the circuit-breaker-with-cooldown or persisted health-check history the blueprint specifies. |
-| §4.6 Multi-provider comparison | **Real and now complete against §3.6.** Isolation via `asyncio.gather(..., return_exceptions=True)` (Passage 1 §4.5). 5 of 8 scoring axes computed for real; 3 render as the blueprint's own specified "not enough data yet" placeholder. Persists to the corrected `ai_comparisons`/`ai_comparison_results` schema. UI has all 6 §3.6 footer actions: Copy, Key evidence, Market data used, Data freshness, active-model badge (display-only, done previous pass); User rating and Select preferred (**this pass** — `PATCH /api/ai/comparisons/{id}`, backed by a new `user_rating` column, the existing `user_choice_provider_id`). Only "Why they disagree" remains, correctly deferred — Post-MVP per the blueprint's own classification. |
-| §5 C++/CUDA performance layer | **Not built** — correctly so, per §5.2/5.3: nothing has been profiled as a bottleneck, and MVP may stay in the higher-level language by design. |
-| §6 Deterministic trading engine | **Partial**, now genuinely Python + the specified baseline. SMA/RSI/ATR only, of MACD/Stochastic/ADX/Bollinger/VWAP. No regime-awareness classifier, no market-structure/S-R detection. |
-| §7 RAG & knowledge system | **Not built.** |
-| §8 Memory architecture | **Not built** at the app level (schema exists; nothing reads/writes it). |
-| §9 Database | **Schema real and verified, wired to the app** — from Python via `asyncpg`. 3 migrations applied (0001 core schema, 0002 the ai_models unique-constraint fix, 0003 the user_rating column). |
-| §10 API architecture | `POST /api/ai/analyze` (single + multi mode) and `PATCH /api/ai/comparisons/{id}` (rating + preference, new this pass). 2 of ~7 named endpoints. |
-| Admin panel, charting, voice, security, error center, backtesting, compliance (Passage 2) | **Not built.** |
-| Infra, CI, broader testing (Passage 3) | **Not built.** |
+## What exists
 
-## Verified before delivery (actually run, not claimed)
+Phases P1–P5 are done (see PLAN.md for what each delivered, decided and could not verify):
 
-**Python backend:**
-```
-$ pip install -r requirements.txt          → clean install, all imports resolve
-$ mypy app --ignore-missing-imports        → 1 real error found (int/float
-                                              mismatch in the synthetic-data
-                                              generator) — fixed, then clean
-$ pytest tests/ -v                          → 28/28 pass
-$ uvicorn app.main:app --port 8000, then:
-   GET  /health                             → 200
-   POST /api/ai/analyze {provider: mock}    → 200, real indicator-driven result
-   POST /api/ai/analyze {}                  → 400, same {error, details} shape
-                                               the Next.js/Zod version returned
-   POST /api/ai/analyze {providers:[mock,grok,gemma]}
-                                              → 200, mock ok / grok+gemma
-                                               unavailable with independent
-                                               reasons — isolation confirmed
-   POST /api/ai/analyze {providers:[mock,custom,grok]}
-                                              → custom's unavailable reason
-                                               correctly names its own three
-                                               missing env vars, distinct
-                                               from grok's
-```
+* **API gateway** — JWT auth with server-side sessions, roles, per-user/IP rate limits, one error
+  body everywhere, request ids and structured logs.
+* **Deterministic engine** — indicators, regime classifier, market structure, risk engine, and a
+  verification stage that nulls anything it cannot trace to a computed value. Optional C++ kernels.
+* **Providers** — Custom AI, Grok, Gemma 4 and an offline mock behind one interface; a router with
+  circuit breaker, retry/timeout and a database-backed **model registry**; Gemma 4 and Custom AI can
+  run against a **local runtime** (llama.cpp, MLX, LiteRT-LM, vLLM, Ollama, …); multi-provider
+  comparison with failure isolation and eight-axis scoring.
+* **RAG** over pgvector, and a governed **tool registry** (15 tools: 8 live, 7 that honestly report
+  what they are waiting on).
+* **Admin Panel (P5)** — role-gated; provider enable/priority, write-only credentials, model
+  registry CRUD, the full local-runtime form with live health/availability/resource display, test /
+  health / routing-preview buttons, circuit-breaker state and reset, and a usage widget.
 
-**Database, from Python via asyncpg (fresh Postgres 16 + pgvector instance):**
-```
-   2x single-analyze calls, same symbol      → market_data stayed at 60 rows,
-                                               not 120 — bars genuinely reused
-   comparison call                            → ai_comparisons.provider_set
-                                               correct jsonb; ai_comparison_results
-                                               has exactly 3 rows (mock+grok+gemma,
-                                               all seeded so the FK holds);
-                                               trading_signals has exactly 3 rows
-                                               total across all calls in this
-                                               session, matching how many actually
-                                               found a setup — not one per call
-```
+## What does not exist yet — stated plainly
 
-**Cross-language check, beyond what was asked:** generated the same
-symbol's synthetic bars in both the old TypeScript version and the new
-Python port and diffed them directly. They differ — not a bug in either,
-but a genuine finding: the LCG multiplies numbers that exceed
-`Number.MAX_SAFE_INTEGER`, so JavaScript's float64 arithmetic silently
-loses precision on every step (confirmed: `2147483647 * 1103515245` —
-JS gives `...698600`, Python's arbitrary-precision integers give the
-exact `...698515`). Both sequences are internally deterministic; neither
-represents real data; the TypeScript version is deleted as of this pass,
-so the divergence has no live consequence — recorded here because it
-was checked, not assumed away.
+* **Prices are synthetic.** The only bar source is the labelled demo generator; vendor adapters are P7.
+* **Providers do not call the tools yet** — the registry is governed and logged, but the orchestration
+  loop is P6.
+* **No live provider call has ever been made from the build environment** (outbound network there is
+  package registries only). Grok, hosted Gemma 4 and every local runtime are tested against fakes —
+  including an in-process OpenAI-compatible server over real sockets — and degrade correctly when
+  unconfigured. A real key and a real runtime are the remaining proof.
+* **Provider quota is not shown**, because the API does not expose it yet (usage reads are P12). The
+  Admin Panel says so rather than showing a made-up number.
+* **The UI has not been looked at in a browser.** Layout and styling are unverified; behaviour is
+  covered by component tests (below).
+* Redis, WebSocket, memory layers, custom indicators, backtesting, paper trading and voice: P8–P12
+  or deferred by the blueprint itself. See PLAN.md §1 and §3.
 
-**Integration — both services running together, real cross-origin request:**
-```
-   OPTIONS /api/ai/analyze, Origin: http://localhost:3000
-                                              → 200, access-control-allow-origin:
-                                               http://localhost:3000 present
-   POST    /api/ai/analyze, Origin: http://localhost:3000
-                                              → 200, same CORS header present
-                                               on the actual response too
-                                               (browsers check both)
-   NEXT_PUBLIC_API_BASE_URL build-time inlining
-                                              → proved explicitly: rebuilt with
-                                               a distinctive test value, grepped
-                                               the compiled client bundle,
-                                               confirmed it appears there —
-                                               not inferred from reading code
-$ npm run build (frontend)                   → compiled successfully, 2 routes
-                                               (down from 3 — /api/analyze is gone)
+## Verification
+
+```bash
+# Backend (from apps/api)
+.venv/bin/mypy app --ignore-missing-imports
+.venv/bin/pytest tests -q                  # DB-backed tests skip without DATABASE_URL
+DATABASE_URL=postgresql://localhost/oxygen_ai_test .venv/bin/pytest tests -q   # all of them (throwaway DB)
+
+# Frontend (from the repo root)
+npm run typecheck
+npm run test:client     # unit tests of lib/: API client, form logic, labels (Node ≥ 22.6)
+npm run test:ui         # renders the real components in jsdom against recorded API responses
+npm run build
+npm audit
+
+# Native layer (optional)
+cmake -S native -B native/build && cmake --build native/build && ctest --test-dir native/build
 ```
 
-**Bug found and fixed during this pass, in both languages:** the
-"deterministic for the same symbol" test compared full bar objects
-including `timestamp`, which is anchored to wall-clock `now()` and can
-legitimately differ by microseconds between two separate calls.
-JavaScript's millisecond-resolution `Date.now()` made this pass reliably
-by luck; Python's microsecond-resolution `datetime.now()` exposed it
-directly. Fixed in both: the test now compares OHLCV fields only.
+`test:ui` drives the real Admin Panel and analysis page — bundled with esbuild, rendered with React in
+jsdom — against responses **recorded from the running API** (`tests/ui/fixtures.json`), and asserts on the
+exact requests each click sends. It is not a browser: it proves behaviour and data flow, not pixels.
+When a later phase changes a response, re-record with `tests/ui/record_fixtures.py` (instructions inside;
+it needs a throwaway database).
 
-**Frontend §3.6 completion pass — Key evidence, Market data used, Data
-freshness, active-model badge, Copy buttons:**
-```
-Backend additions this pass: dataTimestamp/isStale/timeframe on
-TradeAnalysis, comparisonId on ComparisonResponse — mypy clean, 32/32
-pytest pass (4 new tests, including a regression test for a real bug
-found below).
+## Notes
 
-Bug found and fixed: multi-provider slots hardcoded persisted=False
-regardless of whether the request was actually DB-backed — caught while
-threading the new freshness fields through comparison.py, confirmed live
-(mock slot showed persisted:false even with DATABASE_URL set, before the
-fix) and with a new regression test.
-
-Second bug found and fixed: a fresh synthetic-data generation read as
-"stale" immediately. Root cause: the generator's last bar is always
-dated ~1 day before generation time by construction, and the freshness
-threshold was exactly 1 day, so a few microseconds of processing time
-pushed it over on every single call. Fixed by setting the threshold to 2
-days (correct for daily bars, where "yesterday" is the normal freshest
-value, not staleness) — confirmed live before and after the fix, not
-just in the unit test.
-
-$ mypy app --ignore-missing-imports        → clean (after both fixes)
-$ pytest tests/ -q                          → 32/32 pass
-$ npx tsc --noEmit                          → clean
-$ npx next build                            → compiled successfully
-$ Live check, single mode: response has all 17 fields the new JSX
-  reads, including dataTimestamp/isStale/timeframe — confirmed via raw
-  JSON, not just type-checked in isolation
-$ Live check, compare mode: comparisonId is a real UUID (previously
-  computed but never returned); "ok" slot carries model/
-  supportingEvidence/dataTimestamp/isStale/timeframe; "unavailable" slot
-  is exactly {outcome, providerId, reason}
-$ Manually traced formatAnalysisAsText (the Copy button's output)
-  against real captured API data, line by line — output is well-formed
-```
-
-Not verified this pass, same limitation as before: actual pixel-rendered
-output in a browser — no browser is available in this sandbox. Verified
-instead: the type contract end-to-end (`tsc` ties the JSX directly to
-the response shape), the real API response contains every field the JSX
-reads, and a manual trace of the formatting logic against real captured
-data. That's a different, narrower claim than "confirmed visually," and
-is reported as such rather than blurred together.
-
-Not verified, unchanged: a live call to any of the three real providers
-— blocked by this sandbox's network policy, not by anything in the code.
-
-## §3.6 completed — User rating and Select preferred
-
-```
-Migration: infra/migrations/0003_add_comparison_rating.sql — adds
-ai_comparisons.user_rating (smallint, 1-5). Applied and verified against
-a live Postgres, same as 0001/0002.
-
-New endpoint: PATCH /api/ai/comparisons/{id} — accepts rating and/or
-preferredProviderId, at least one required. Both write to the same
-ai_comparisons row via COALESCE (one field updateable without disturbing
-the other) — verified live, not just via the unit test: rated a real
-comparison 5/5, then sent a separate call setting only the preference,
-confirmed the rating survived via a fresh GET-equivalent read.
-
-Real design bug caught and fixed before it shipped: the initial
-implementation would have returned userChoiceProviderId as the raw
-internal ai_providers.id (a UUID) -- every other providerId in this API
-is a name string ("grok", "mock"). Fixed by joining to ai_providers in
-the read path; UPDATE...RETURNING can't join, so the update re-fetches
-through the same enriched read afterward.
-
-Validation: selecting a provider that wasn't part of the comparison
-correctly 400s (checked against provider_set, not just "does this
-provider exist anywhere"); an unknown comparisonId 404s; an empty body
-400s; no DATABASE_URL configured 503s cleanly rather than crashing --
-all four confirmed live, not just asserted.
-
-CORS confirmed specifically for PATCH (a different method than the
-GET/POST already checked) -- preflight response lists PATCH among
-access-control-allow-methods, and the actual PATCH response carries the
-same origin header.
-
-$ mypy app --ignore-missing-imports        → clean
-$ pytest tests/ -q                          → 38/38 pass (6 new)
-$ npx tsc --noEmit                          → clean
-$ npx next build                            → compiled successfully
-$ Full live loop: create comparison → rate 5/5 → prefer "grok" → confirmed
-  via direct SQL: user_rating=5, preferred=grok, provider_set=["mock","grok"]
-```
-
-## If you want to keep going
-
-Roughly in priority order: (1) get one real provider live-tested with a
-real key, (2) swap the synthetic bar generator for a real market-data
-vendor, (3) fill out the indicator list, (4) circuit breaker + persisted
-health checks for the provider router, (5) a new frontend surface (Admin
-Panel is the natural first one — Passage 4 §8's own roadmap rationale
-sequences it early, ahead of things that need it to be testable
-against), (6) everything else in the status table above. §3.6 is now
-fully implemented — Passage 4's comparison-UI recovery has nothing
-outstanding except the explicitly-deferred "Why they disagree."
+* Earlier phases were delivered as one-shot `apply_*.sh` scripts and per-phase `phase*.patch` files that sat
+  in the repo root. They are gone (removed in P5): their content is already in the tree, the history is in
+  git, and running one of the scripts would have overwritten current files with early versions.
+* The JWT is kept in `sessionStorage` (PLAN.md D3). Moving to an httpOnly cookie needs CSRF handling
+  and is a separate change.

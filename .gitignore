@@ -4,5 +4,8 @@ node_modules/
 .env
 *.log
 
+# TypeScript incremental build cache (rewritten by every tsc / next run)
+*.tsbuildinfo
+
 # Native/CMake build artifacts
 native/build/

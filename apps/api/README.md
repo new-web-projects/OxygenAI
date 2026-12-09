@@ -9,29 +9,32 @@ root has none of this anymore — it calls this service over HTTP.
 
 ```
 app/
-  main.py              FastAPI app, CORS, error-shape compatibility
-  schemas.py           Pydantic models (the request/response contract)
-  indicators.py        SMA/RSI/ATR + synthetic OHLCV generator
-  verify.py            entry/stop/target math + consistency check
-  scoring.py           the 8-axis comparison scoring
-  comparison.py        multi-provider isolation (asyncio.gather)
-  utils.py
-  providers/
-    base.py            the AIProvider protocol every provider implements
-    mock_provider.py    offline, no key needed
-    custom_ai_provider.py   any OpenAI-compatible endpoint ("Oxygen AI" in the UI)
-    grok_provider.py    xAI, via httpx
-    gemma_provider.py   Gemma 4 via the real google-genai SDK
-    registry.py          resolve/get_provider_strict/list
-    prompt.py            shared prompt builder
-  db/
-    client.py            asyncpg connection pool
-    market_data.py        instrument + OHLCV bar persistence
-    signals.py             ai_providers/ai_models seeding, trading_signals
-    comparisons.py          ai_comparisons/ai_comparison_results
-  routers/
-    analyze.py            POST /api/ai/analyze — single + multi mode
-tests/                    pytest, mirrors the file layout above
+  main.py              FastAPI app: CORS, unified error handlers, rate-limit + observability
+                       middleware, startup/shutdown jobs
+  config.py            settings read from the environment (see .env.example)
+  schemas.py           Pydantic models — the request/response contract
+  errors.py            the single error body { error, code, detail, details?, errorId? }
+  observability.py     structured logging, request ids, request timing
+  rate_limit.py        per-user / per-IP limits (auth, analyze, admin, default buckets)
+  cli.py               create-admin, set-role, purge-expired, generate-settings-key
+  indicators.py        SMA/RSI/ATR + the synthetic OHLCV generator (the only bar source until P7)
+  verify.py            entry/stop/target maths + the consistency check (unverifiable → null)
+  scoring.py           the eight-axis comparison scoring
+  comparison.py        multi-provider isolation (asyncio.gather, return_exceptions)
+  utils.py             data-freshness and small helpers
+  security/            passwords, JWT, auth + role dependencies, Fernet secret store, client network identity
+  engine/              the deterministic engine: indicator library, regime classifier, market
+                       structure, risk engine, pipeline, and the bridge to the optional C++ layer
+  providers/           the AIProvider interface and the four providers (mock, Custom AI, Grok, Gemma 4);
+                       router pieces: registry, model registry, circuit breaker, retry/timeout transport,
+                       output normalisation, provider settings, model health + availability + lifecycle,
+                       and local_runtime.py (the OpenAI-compatible local transport + runtime catalogue)
+  rag/                 chunking, embeddings, pgvector retrieval, lexical rerank, maintenance
+  tools/               the governed tool registry — 15 tools (8 live, 7 documented-unavailable)
+  db/                  asyncpg access, one module per table family (users, models, signals, comparisons,
+                       market_data, knowledge, audit, usage, health, ...)
+  routers/             auth, analyze, comparisons, providers, models, tools, knowledge
+tests/                 pytest; DB-backed modules skip themselves unless DATABASE_URL is set
 ```
 
 ## Setup
@@ -50,13 +53,16 @@ built-in Swagger UI, free from Pydantic's schemas).
 
 ```bash
 .venv/bin/mypy app --ignore-missing-imports
-.venv/bin/pytest tests/ -v
+.venv/bin/pytest tests/ -q                                   # no database: DB-backed tests are skipped
+DATABASE_URL=postgresql://localhost/oxygen_ai_test .venv/bin/pytest tests/ -q   # everything
 ```
 
-28 tests, ported from the original TypeScript suite plus the provider
-registry tests — same coverage: indicator math, scoring axes, the
-provider-set validator, and the isolation guarantee (one provider failing
-never takes the others down).
+The suite covers the indicator maths, scoring, the provider-set validator, the isolation guarantee,
+auth and rate limiting, the model registry and runtime configuration, the OpenAI-compatible local
+transport (against an in-process server over real sockets), RAG, the tool registry, and the HTTP
+surface. The DB-backed modules need a database with every migration applied; use a throwaway
+database — they create and remove their own `ZZ*` rows but assume no leftover provider settings.
+One test (`test_native_bridge`) skips unless the C++ extension is built.
 
 ## What's real vs. not, specific to this service
 

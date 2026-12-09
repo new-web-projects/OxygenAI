@@ -37,8 +37,8 @@ frontend build):
 | WebSocket | **Not built** | → **P11** |
 | Redis | **Not built** (`REDIS_URL` read, unused) | → **P9** |
 | Custom-indicator evaluator | **Not built** (table only) | → **P8** |
-| Local/offline runtimes | **Built (P4)**: runtime catalog, admin config, reachability, availability, offline mode, Custom AI keyless local | live runtime verification blocked (no runtime/GPU/weights); Admin UI → **P5** |
-| Admin Panel UI | **Not built** | → **P5 + P13** |
+| Local/offline runtimes | **Built (P4)**: runtime catalog, admin config, reachability, availability, offline mode, Custom AI keyless local | live runtime verification blocked (no runtime/GPU/weights); Admin UI **built (P5)** |
+| Admin Panel UI | **Built (P5)**: role-gated shell; providers, models CRUD, provider settings, the 14-item local-runtime form, test/health/routing-preview, breaker state + reset, usage widget | increment B (users, tools, knowledge, memory, usage, errors, system settings, monitoring, custom indicators) → **P13**; not browser-verified |
 | Models CRUD / named endpoints | **Built (P3)**: models CRUD, `/compare`, provider settings, breaker admin | remaining named categories → **P12** |
 
 ### Passage 1 section status
@@ -53,7 +53,7 @@ frontend build):
 | §4.1 / G01b | Admin-authored custom indicators (constrained expression tree) | Missing | P8 |
 | §4.2 / G02 | Grok slugs, redirects, Responses/Agent-Tools API, registry automation | Slug handling built; **DB flip + persisted alert ✔ (P3)** — runtime catch + periodic poll (poll mock-tested only); Responses API absent | P6 |
 | §4.3 | Gemma 4 identity vs transport | Built | — |
-| §4.4 / §4.4.1 | Offline runtimes, admin fields, controlled fallback, `local_model` tag | **Done (P4)** — see P4 "Decisions"; the Admin Panel screen is P5 | — |
+| §4.4 / §4.4.1 | Offline runtimes, admin fields, controlled fallback, `local_model` tag | **Done (P4)** — see P4 "Decisions"; the Admin Panel screen is **Done (P5)** | — |
 | §4.5 / G03 / G11 | Router, breaker (5/60s, **admin-configurable**), fallback, `ai_health_checks` persisted | Built; **configurability ✔ (P3, `system_settings`, per-provider, live)**; persistence ✔ (P2); health stage + fallback model ✔ (P3) | — |
 | §4.6 / G04 / G09 / G10 | Comparison, scoring axes, placeholders, footer actions, model badge | Built; "Save → History" missing; "Why they disagree" is Post-MVP (P3 §27) | P12/P13 |
 | §4.7 | Reasoning pipeline | Built | — |
@@ -124,8 +124,8 @@ reports the dependent tools honestly as unavailable.
 | D4 | P1 §10 says analyze returns an **array**; baseline returns an object (frontend depends on it). Not changed in P1; resolved in P3/P12 via the named `POST /api/ai/compare` and an opt-in array shape | Avoids a silent breaking change; spec still satisfied by named endpoint |
 | D5 | `normalize_confidence(1)` → 100 is pinned by an existing test but ambiguous on a 0–100 prompt | Owner call; untouched |
 | D6 | R:R is a constant 2.0 for ~93% of setups (fixed R-multiples) — tests pin it | Design observation; untouched |
-| D7 | Legacy `apply_*.sh` scripts overwrite current files with older versions | Recommend deleting; P14 adds a guard |
-| D8 | `npm audit` flags `next@14.2.35`; fix needs a major bump | Separate decision, not made silently |
+| D7 | Legacy `apply_*.sh` scripts overwrite current files with older versions | **Resolved in the P5 delivery: deleted** — the three scripts, and the four equally spent `phase1`–`phase4.patch` files beside them (their content is in the tree; the history is in git). Nothing referenced any of them |
+| D8 | `npm audit` flags `next@14.2.35`; fix needs a major bump | **Resolved in the P5 delivery at the owner's request:** `next` `^15.5.29` (clears all 26 Next advisories — 3 critical, 9 high, 12 moderate, 2 low; React 18.3.1 stays — Next 15's peer range allows it) + an `overrides` entry pointing Next's exact-pinned `postcss@8.4.31` at the project's patched top-level one. `npm audit`: **0 vulnerabilities**. Verified: typecheck, `next build`, `next start` serving `/` and `/admin`, all client + UI tests. Next 16 was not needed |
 
 ## 3. Phases
 
@@ -197,12 +197,31 @@ the Admin Panel is split: provider/model administration (P5) lands as soon as it
   - *Passage 1 leaves Gemma-as-Custom-AI's-reference-model "for a later decision"* — not decided here; Custom AI's host/port is independent, so pointing it at Gemma's runtime is possible.
 - **Not live-verified (external dependency):** no llama.cpp / MLX / LiteRT-LM / vLLM / Ollama server, GPU or model weights exist in the sandbox, so none was called; the OpenAI-compatible protocol and the runtime failure modes (down, no models endpoint, 401, 404-not-pulled, 5xx, slow) are tested against an in-process server over real sockets. The runtimes' default ports and `launchHint` commands are from their projects' documented defaults and unverified here. Hosted Gemma is tested against a fake `google-genai` client. Code complete, integration path complete, live verification blocked.
 
-### P5 — Admin Panel foundation + provider/model/runtime administration (increment A)
+### P5 — Admin Panel foundation + provider/model/runtime administration (increment A) — **DONE**
 - **Objective:** the UI surface to test P3/P4 against (G15 rationale).
 - **P1 §:** 4.4.1 (admin requirement list). **P4:** G15, G09 (active-model badge source).
 - **Depends on:** P3, P4. **Files:** `app/admin/**`, shared admin client. **API:** none new.
 - **Work:** role-gated admin shell; providers, models CRUD, provider settings, local-runtime form (14 fields), health/test buttons, usage widget reading the account's real quota where the API exposes it.
 - **Verify:** typecheck, build, client tests; **no browser available in the sandbox** — stated in the report.
+- **Delivered:**
+  - **Admin Panel** (`/admin`): `app/admin/{layout,page}.tsx` — sign-in → "Admin role required" → four tabs (Providers · Models · Local runtimes · Usage & health); `app/admin/components/` — `ProvidersPanel`, `ProviderCard`, `HealthControls`, `ProviderSettingsForm`, `ModelsPanel`, `ModelForm`, `LocalRuntimePanel`, `UsagePanel`, `session` (context + `useLoader`/`useAction`), `ui` (primitives).
+  - **Shared client:** `lib/admin-api.ts` (one typed method per admin endpoint, one error type, no runtime imports so it is unit-testable), `lib/admin.ts` (bound to `apiFetch`), `lib/admin-types.ts`, `lib/admin-forms.ts` (pure PATCH builders + validators), `lib/analysis-view.ts` (pure labels).
+  - **Defect 20:** `lib/types.ts` now matches the API; `app/components/AnalysisDetails.tsx` renders regime / structure / risk / evidence-against / validation warnings / knowledge sources and the **active-model badge** ("Grok 4.6", "Gemma 4 4B · local" — G09); `app/page.tsx` adds the concurrent-latency summary (G11), per-slot latency, `reasonCode` labels with hints and retry-after, data-driven score axes (G10), and the Admin link for admins.
+  - **Consumes 18 existing endpoints** (17 admin-only + the public provider list — see ENDPOINT_CHECKLIST A4). No migration, no new route.
+  - **Tests (all executed):** `test:client` 92 (13 existing + 79 new: API client 35, form logic 34, labels 10); `test:ui` **100** — the real components rendered in jsdom against responses **recorded from the running API** (gate 11, providers 29, models 26, local runtime + usage 21, analysis page 13); mutation-checked: 11 deliberately injected bugs (4 in the form logic; 7 in the components — role gate open to everyone, secret left in the form, retire-the-default not pre-checked, the ATR unit bug, re-probe wiping unsaved edits, expired session not ending, PATCH over-sending) — **all caught**, and a harmless control change correctly did not fail; typecheck clean; `next build` OK; `npm audit` 0.
+- **Decisions (and why):**
+  - *Role gating is usability, not the security boundary.* Every admin endpoint requires a token **and** the admin role, enforced by the API per request — even with `AUTH_REQUIRED=false`, which relaxes only the analysis endpoints. So the panel always asks for a sign-in; a signed-in non-admin gets "Admin role required" and **no admin request is made** (a test asserts zero `/api/ai/*` calls). A 401 mid-use returns to sign-in with the reason; a 403 (role revoked) is reported as a role problem.
+  - *Credentials are write-only.* The key field is never pre-filled and nothing returns one; after a save it is emptied and a test asserts the secret appears **nowhere** in the DOM. "Clear stored key" sends an explicit `null`; typing a key and ticking clear cannot conflict (ticking discards the typed key).
+  - *Only changed fields are sent* (absent = untouched, `null` = clear): an unchanged form sends nothing, a blanked override becomes `null`, and `0` is a value, not "empty".
+  - *The usage widget does not invent a quota.* The API exposes **no** provider quota/usage figure (`usage_logs` is write-only until P12), so the widget shows the one live per-provider signal that exists — the circuit breaker's counters — and says plainly that quota is unavailable; a test asserts the notice contains no digit. It will read quota from the API once the usage/monitoring reads exist.
+  - *Circuit breaker:* state is shown on each card and a manual **reset** is offered (the only way to clear a tripped provider before its cool-down). **Editing the thresholds is not in P5's list** and stays with system settings (P13).
+  - *Preview routing* (`POST /api/ai/route`) is included because it is the direct source for the active-model badge and the quickest way to test P3's router from the UI; it makes no AI call.
+  - *Local-runtime form = the blueprint's 14 items:* 11 editable (path, runtime, host, port, model identifier, quantization, GPU/CPU, context, local-inference enable, offline mode, fallback model; plus TLS/base-path/GPU-layers/parameters as supporting fields) + 3 read-only (health check, availability, resource-requirement display) — a test asserts each is present. Grok's screen is the API's own "Unavailable — hosted API only", never a toggle. The launch hint is shown as reference only (the API starts no processes — verified: no `subprocess` anywhere).
+  - *Honest transport labels:* Gemma 4 and Custom AI badges always say "hosted" or "local"; a fallback or cached answer says so; Gemma 4 health shows hosted and local **separately** ("not probed" is not "failed"). The word "Gemini" appears nowhere in the UI.
+  - *Found by testing against real responses, not by reading:* `regime.atrPercentile` is a 0–1 fraction (rendered 0% before the fix); the Custom AI provider reports its default model as the sentinel `"unset"` (now "not set — no model is configured"); the effective-source labels `admin_enabled` / `admin_offline_mode` / `admin_runtime` needed readable names.
+  - *Dev-only test dependencies:* `esbuild` and `jsdom@26` (Node ≥ 18; jsdom 31 was rejected because it needs Node ≥ 22.22). `jsdom` 26 and `esbuild` are not shipped in the app.
+- **Not verified (stated plainly):** **no browser** exists in the sandbox, so layout, styling, focus behaviour and real-browser rendering are unchecked — the UI tests prove behaviour and data flow in jsdom, not pixels. No live provider, runtime or vendor-quota call (credentials/infrastructure unavailable); the fixtures are real API responses, but from a build with every provider unconfigured, so a *configured, healthy* provider's response was exercised only through hand-edited copies of them.
+- **Also done in this delivery, at the owner's request, ahead of their own phases:** defect **19** (stale persisted bars), defect **25** + the `apps/api` README (stale docs), **D7** (retired delivery scripts and per-phase patches deleted; `*.tsbuildinfo` added to `.gitignore` — the already-committed `tsconfig.tsbuildinfo` is untracked with `git rm --cached`, not by the patch, because `tsc` rewrites it on every run and a deletion hunk would stop applying), **D8** (`next` 15.5.29, `npm audit` 0). Defect **24** was re-checked and is a **false positive** (see §4).
 
 ### P6 — Tool-calling orchestration & tool governance
 - **Objective:** providers actually use the governed registry.
@@ -239,7 +258,7 @@ the Admin Panel is split: provider/model administration (P5) lands as soon as it
 - **Depends on:** P12, P8, P10. **Work:** users, tools, knowledge, memory, usage, errors, system settings, monitoring, custom indicators.
 
 ### P14 — Documentation artifacts
-- **P4:** G14 (folder rationale + concern map, **documenting the actual layout** and where it deliberately differs from the blueprint tree), G15 (roadmap rationale), G16 (10 source URLs), G01a (capability table), G07 (DB reasoning). OpenAPI export; refresh root/infra READMEs; guard or retire the `apply_*.sh` scripts. No runtime change.
+- **P4:** G14 (folder rationale + concern map, **documenting the actual layout** and where it deliberately differs from the blueprint tree), G15 (roadmap rationale), G16 (10 source URLs), G01a (capability table), G07 (DB reasoning). OpenAPI export; ~~refresh root/infra READMEs; guard or retire the `apply_*.sh` scripts~~ (both done early, in the P5 delivery — see defect 25 and D7). No runtime change.
 
 ### P15 — Final forensic reconciliation
 - Requirement × Source × Implemented × Integrated × Tested × Evidence table for every P1 requirement, G01–G16, and master constraint; re-verify G04/G06/G09/G10/G11; classify anything blocked by credentials as *code complete / integration path complete / live verification blocked*.
@@ -270,13 +289,13 @@ the Admin Panel is split: provider/model administration (P5) lands as soon as it
 | — | `sessions.token_hash` unindexed on the hot path | **P1 ✔** (0005) |
 | — | Gemma hosted path has no timeout/retry | **P4 ✔** (`retry_sdk_call`; admin timeout/retry overrides apply) |
 | — | `close_pool()` never called; `get_pool` race | **P2 ✔** |
-| 19 | Persisted bars are never refreshed: once 60 exist, `get_or_refresh_bars` returns them forever, so every symbol is permanently "stale" after 2 days; `compute_freshness`'s docstring assumes a refresh path that does not exist. *Found while validating P1/P4 against the code; not in the earlier plan.* | P7 |
-| 20 | `lib/types.ts` omits what the API returns (regime, structure, risk, contradictingEvidence, validationWarnings, knowledgeSources, transport, `latencyMs`, `reasonCode`) and its `source` union lacks `"fallback"`/`"cache"`; the UI renders none of it | P5 |
+| 19 | Persisted bars are never refreshed: once 60 exist, `get_or_refresh_bars` returns them forever, so every symbol is permanently "stale" after 2 days; `compute_freshness`'s docstring assumes a refresh path that does not exist. *Found while validating P1/P4 against the code; not in the earlier plan.* | **P5 ✔** (fixed ahead of P7 at the owner's request: `db.market_data.replace_demo_bars_if_needed` replaces a missing/short/stale *demo* series under a per-instrument advisory lock with the check repeated inside it; real vendor bars are never deleted. Also fixes a race the original code had: 8 concurrent requests for one symbol wrote **480** rows. 7 DB tests, mutation-checked against the original code. P7's adapters + a unique key remain the long-term fix) |
+| 20 | `lib/types.ts` omits what the API returns (regime, structure, risk, contradictingEvidence, validationWarnings, knowledgeSources, transport, `latencyMs`, `reasonCode`) and its `source` union lacks `"fallback"`/`"cache"`; the UI renders none of it | **P5 ✔** (`lib/types.ts` matches the API — verified key-for-key against responses recorded from the running API; `AnalysisDetails` + the model badge render it; found and fixed on the way: `atrPercentile` is a 0–1 *fraction*) |
 | 21 | Single-provider mode silently substitutes mock for an unconfigured provider (only the `provider` field reveals it) | **P3 ✔** (`requestedProvider` + a warning naming the reason) |
 | 22 | `execute_provider`: a cancelled request (`CancelledError`, e.g. client disconnect) during a half-open trial leaves `half_open_in_flight` set, locking the provider out | **P3 ✔** (`release_trial`) |
 | 23 | P1 §4.5 router pseudocode steps not implemented: health-check stage and a per-provider **fallback model** (`registry.get_fallback`) before declaring unavailable | **P3 ✔** (see P3 "Decisions" for the one deliberate deviation) |
-| 24 | `native/README.md` documents `-DOXYGEN_ENABLE_CUDA`; the CMake option is `OXYGEN_ENABLE_CUDA` (the documented flag silently does nothing) | P14 |
-| 25 | Root `README.md` and `infra/migrations/README.md` are stale (RAG/breaker "Not built", "3 migrations"/"One migration") | P14 |
+| 24 | `native/README.md` documents `-DOXYGEN_ENABLE_CUDA`; the CMake option is `OXYGEN_ENABLE_CUDA` (the documented flag silently does nothing) | **Not a defect** — re-verified in P5: the README flag and the CMake option are byte-identical, and configuring with the documented flag reaches CUDA toolkit detection (it stops only because the sandbox has no toolkit). This entry was a false positive; nothing to fix |
+| 25 | Root `README.md` and `infra/migrations/README.md` are stale (RAG/breaker "Not built", "3 migrations"/"One migration") | **P5 ✔** (root, `infra/migrations` and `apps/api` READMEs rewritten from verified facts at the owner's request — migration idempotency and seeded roles re-checked against a database; P14 still owns the deeper documentation artifacts) |
 | 26 | `GrokProvider._maybe_mark_retired` flipped a model to `retired` on *any* 400/404 whose text contained "model" — e.g. a mistyped base URL would have retired a working model once the flip was persisted | **P3 ✔** (conservative classifier) |
 | 27 | `ai_health_checks` and `error_logs` have no retention (P2's purge covers sessions/memories only); every admin probe appends a row | P12 (with the monitoring reads) |
 | 28 | `GemmaProvider.list_available_models` (Google SDK `models.list`) and the SDK's exception shape are unverified against a real key (P4 added a fake-client test for the retry/classification logic, not a live one) | live check |
@@ -294,4 +313,5 @@ the Admin Panel is split: provider/model administration (P5) lands as soon as it
 | P2 — persistence hygiene & operational foundations | **DONE** — requires P1 + H1; migration `0006` |
 | P3 — provider settings, model registry persistence, Models CRUD, named endpoints | **DONE** — requires P2; migration `0007`, `cryptography` dependency |
 | P4 — local/offline runtimes (Gemma 4 + Custom AI) | **DONE** — requires P3; migration `0008` |
-| P5 – P15 | Pending (resume at **P5**) |
+| P5 — Admin Panel foundation + provider/model/runtime administration | **DONE** — requires P3 + P4; frontend only (no migration, no new endpoint); also carries the early fixes for defects 19 and 25, D7 and D8 |
+| P6 – P15 | Pending (resume at **P6**) |

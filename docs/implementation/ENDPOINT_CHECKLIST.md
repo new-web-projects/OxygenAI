@@ -11,7 +11,7 @@ Rate-limit buckets (`app/rate_limit.py`, per user when authenticated, else per v
 client IP): `auth` 10/min · `analyze` 30/min · `admin` 60/min (models, route, provider
 test/health) · `default` 120/min.
 
-## A. Implemented (18 routes in P1/H1/P2, +15 in P3 — see A2, +3 in P4 — see A3)
+## A. Implemented (18 routes in P1/H1/P2, +15 in P3 — see A2, +3 in P4 — see A3; P5 added none — its consumers are in A4)
 
 | Method · Path | Request → Response | Authn / Authz | Validation & errors | Persistence · deps | Status · Tests |
 |---|---|---|---|---|---|
@@ -68,6 +68,46 @@ when real market-data adapters make "stale vs unavailable" a first-class distinc
 | GET `/api/ai/providers/{id}/local-runtime[?probe=true]` | → stored config, **effective** values and their sources, runtime descriptor, resource estimate, reference launch command, live probe + model availability (`probe=false` skips the network) | admin | 404 unknown · 400 `mock` · **`grok` → 200 `{supported:false, offline:{available:false, reason:"Unavailable — hosted API only"}}`** | — | Done · tests ✔ |
 | PATCH `/api/ai/providers/{id}/local-runtime` | `LocalRuntimePatchRequest` (absent = untouched, `null` = clear): `enabled, offlineMode, runtime, host, port, useTls, basePath, modelName, modelPath, quantization, computeMode, gpuLayers, contextLength, parametersB, fallbackModelName` → the view | admin | 400 with **every** validation error listed in `details.errors` (warnings returned, non-blocking) · 400 `grok` ("Unavailable — hosted API only") / `mock` · 404 | `ai_provider_settings.local_runtime` (jsonb; NULL when nothing is configured); audit `provider.local_runtime_update` (before + after); process reloaded | Done · tests ✔ |
 | (public) GET `/api/ai/providers` | each provider gains `offline{available, enabled, offlineMode, transport, reason}`; reveals no host, path or credential | public | — | — | Done |
+
+## A4. Consumed by the Admin Panel — P5 (no new routes)
+
+P5 is frontend-only: it adds **no endpoint and no migration**. The Admin Panel (`/admin`) and the shared
+client (`lib/admin-api.ts`) consume 18 existing endpoints; authorization is whatever the endpoint already
+enforces — the panel's role gate is a usability layer and is never the boundary. "UI ✔" means the component
+test (`npm run test:ui`: the real component rendered in jsdom, asserting the exact request sent and the
+rendering of the response) passes; the responses those tests use were **recorded from the running API**,
+and every one of their key sets was compared with `lib/admin-types.ts` (0 mismatches). No browser was
+available, and no live provider was reachable.
+
+| Method · Path | Panel control | Auth (enforced by the API) | UI verification |
+|---|---|---|---|
+| GET `/api/ai/providers` | Providers tab (every card); active-model badge; Models tab summary + env-pinned notice; the analysis page's model badge names | public | UI ✔ |
+| PATCH `/api/ai/providers/{id}` | card: **Enabled** + **Priority** — only changed fields sent; an unchanged form sends nothing | admin | UI ✔ |
+| GET `/api/ai/providers/{id}/settings` | **Settings…**: effective values + where each comes from; never the key; secret-store and undecryptable-key warnings | admin | UI ✔ |
+| PATCH `/api/ai/providers/{id}/settings` | **Save settings**: key write-only (sent alone, field emptied, secret absent from the DOM), **Clear stored key** → `null`, base URL / timeout / retries / region | admin | UI ✔ |
+| POST `/api/ai/{provider_id}/test[?transport=]` | **Test credentials** (Gemma 4: transport select) | admin | UI ✔ · API probes: no live provider reachable |
+| GET `/api/ai/{provider_id}/health[?transport=]` | **Check health** — Gemma 4's hosted API and local runtime shown separately; "not probed" ≠ "failed" | admin | UI ✔ · API probes: no live provider reachable |
+| POST `/api/ai/route` | **Preview routing** (what the router would resolve; no AI call) | JWT, any role | UI ✔ |
+| GET `/api/ai/circuit-breaker` | circuit pill on each card; **Usage & health** counters | admin | UI ✔ |
+| POST `/api/ai/circuit-breaker/{id}/reset` | **Reset circuit breaker** (shown only while there is something to reset) | admin | UI ✔ |
+| GET `/api/ai/models[?provider=]` | Models table + provider filter | admin | UI ✔ |
+| POST `/api/ai/models` | **Add model** (client-side checks mirror the API's; 409 shown verbatim) | admin | UI ✔ |
+| PATCH `/api/ai/models/{id}` | **Edit** (changed fields only; `config` is merged — said in the form); **Retire instead** | admin | UI ✔ |
+| DELETE `/api/ai/models/{id}` | **Delete** (inline confirm); a 409 "has history" offers **Retire instead** | admin | UI ✔ |
+| POST `/api/ai/models/sync-catalogue[?force=true]` | **Sync catalogue** (+ "restore removed entries") | admin | UI ✔ |
+| POST `/api/ai/models/availability-check` | **Run availability check** | admin | UI ✔ renders the recorded response and a hand-built retirement · the check itself is **mock-tested only** (P3) |
+| GET `/api/ai/local-runtimes` | runtime selector, tier / platform / size constraints, recommended-by-scenario | admin | UI ✔ |
+| GET `/api/ai/providers/{id}/local-runtime[?probe=true]` | form load; status panel (health, availability, effective values, resource estimate, launch hint); **Re-probe** | admin | UI ✔ · live runtime: none reachable |
+| PATCH `/api/ai/providers/{id}/local-runtime` | **Save configuration**, **Reset to defaults** (explicit `null`s); the API's full `details.errors` list is shown | admin | UI ✔ |
+
+Also used by the shell (existing, unchanged): `GET /health`, `GET /api/auth/me`, `POST /api/auth/login`,
+`POST /api/auth/logout`. The shell calls **none** of the endpoints above until `/api/auth/me` reports the
+admin role (a test asserts zero `/api/ai/*` requests for an anonymous visitor and for a signed-in non-admin);
+a 401 mid-session returns to sign-in, a 403 is reported as a role problem.
+
+Admin endpoints that exist but the panel does not use yet: `GET /api/ai/models/{id}` (the list carries
+everything), `PUT`/`DELETE /api/ai/circuit-breaker/settings` (threshold editing — system settings, P13), and
+the tools / knowledge admin endpoints (P13).
 
 ## B. Required by Passage 1/4 but not yet implemented
 
